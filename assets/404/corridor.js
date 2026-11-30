@@ -4,17 +4,25 @@
 // it goes quiet: a step in silence creaks a board and the listener in the
 // crawlspace crawls toward that spot. Loose boards only stay quiet under a dash.
 //
+// Awareness: every noise raises the listener's awareness (0..3). From 2 up it is
+// HUNTING: fast, wide-eared, and any step in silence near its head is a catch
+// that costs every checkpoint. Stand still in the quiet and it loses you.
+// Extras: worn rugs (silent footing), rusty bolts to throw as decoys, and a door
+// lock that answers to the first letter of the call sign.
+//
 // Static art lives in corridor-art.js (baked once). This file owns gameplay
 // state, the camera and the per-frame drawing of moving parts only.
 //
-// Contract (SPEC "corridor.js (F)"):
+// Contract (SPEC "corridor.js (F)" + extensions):
 //   createCorridor({ signal, timeline, timelineRef, exit, seed, reducedMotion, characters,
-//                    audio, notes, announce, onExit, onCaught })
-//   → { height, width, resize, update, render, getHud, secretAnswer, setNotes, setTimeline }
+//                    audio, notes, marks, announce, onExit, onCaught })
+//   → { height, width, resize, update, render, getHud, secretAnswer, setNotes, setTimeline,
+//       throwDecoy, keyed, letterTyped }
 // Gameplay reads only the `sample` passed to update(); the timeline is kept for reference.
 
 import { C } from './palette.js';
-import { makeCanvas, rng, hash32, bayer, clamp, smooth, px, rect } from './pixel.js';
+import { makeCanvas, rng, hash32, bayer, clamp, lerp, smooth, px, rect, hexToRgb } from './pixel.js';
+import { drawText, CAP_TOP } from './font.js';
 import {
   buildCorridorArt, paintChalk, WORLD_W, H, DECK_Y, FLOOR_Y, UNDER_Y, GROUND_Y, BOARD_W,
   LAMPS, DOOR, WIN, SKY, REELS, VU, ACTIVITY, ON_AIR, ANTENNA,
@@ -29,24 +37,41 @@ export const TUNING = {
   back: 30,            // px/s when walking back toward the start
   step: 0.36,          // s between footfalls
   firstStep: 0.12,     // s from pressing a key to the first footfall
-  crawl: 26,           // listener crawl speed toward a creak
-  lunge: 70,           // listener speed when the creak is close
+  // listener movement
+  crawl: 26,           // px/s toward a noise while not hunting
+  lunge: 70,           // px/s when that noise is close
   lungeRange: 90,      // px: within this distance it lunges
-  agitation: 0.6,      // speed bonus per extra creak heard in quick succession
-  agitationDecay: 0.2, // per second
-  huntMax: 82,         // px/s cap for an agitated crawl
-  huntAgit: 1.5,       // agitation at which it tracks the visitor instead of the last creak
-  huntMemory: 1.4,     // s it keeps tracking after the latest creak
+  huntSpeed: 1.4,      // × walk while hunting
   wander: 12,          // px/s drifting back to its patrol spot
-  catchR: 30,          // px: creak this close to its head = caught
-  catchRLoud: 38,      // loose-board creaks carry further
-  listenTime: 2.5,     // s it listens after reaching a creak
+  retreat: 16,         // px/s backing off after giving up
+  // awareness (0..awareMax): noises raise it, silence lets it fall
+  awareMax: 3,
+  huntAt: 2,           // aware ≥ this = HUNTING
+  noiseCreak: 1,
+  noiseLoose: 2,
+  noiseDecoy: 0.5,
+  noiseRattle: 1,
+  awareHold: 2,        // s after the latest noise before awareness decays
+  awareDecay: 0.3,     // per second
+  listenTime: 2,       // s it listens at the last noise before giving up
+  // catching
+  catchR: 30,          // px: creak this close to its head = caught (calm)
+  catchRAware: 46,     // grows toward this as awareness rises
+  catchRHunt: 70,      // while hunting: any step in silence this close
+  trackR: 110,         // while hunting it follows even masked steps this close (no catch)
+  loudBonus: 8,        // loose boards carry further
   caughtTime: 0.9,     // s before respawn
   caughtTimeReduced: 0.35,
-  push: 160,           // px the listener is pushed away from the checkpoint on respawn
+  lampsOut: 0.7,       // s the lamps stay dark after a hunting catch's respawn
+  push: 160,           // px between the visitor and the calm listener on respawn
   nearR: 50,           // announce('near') radius
   nearCooldown: 6,     // s between 'near' announcements
-  exitDelay: 0.9,      // s from touching the door to onExit()
+  huntCooldown: 4,     // s between 'hunt' announcements
+  // props
+  pickupR: 7,          // px: walking this close to a bolt picks it up
+  throwRange: 130,     // px
+  throwTime: 0.62,     // s in the air
+  exitDelay: 0.9,      // s from the door opening to onExit()
   exitDelayReduced: 0.15,
 };
 
@@ -55,17 +80,18 @@ const CHECKPOINTS = [LAMPS[0], LAMPS[2]];   // start lamp + middle lamp
 const DOOR_TRIGGER = DOOR.x0 - 8;
 const MIN_X = 18;
 const NOTES_H = 176; // chalk layer: wall + wainscot
+const EDGE = 120;    // no loose boards / rugs this close to either end
 
 /* ------------------------------------------------------------------ */
-/* loose boards from the path seed                                     */
+/* seeded layout: loose boards, rugs, decoys                           */
 /* ------------------------------------------------------------------ */
 
 /** 3–5 board indices, never in the first/last 120 px, never adjacent, never under a checkpoint. */
 export function pickLooseBoards(seed) {
   const R = rng((seed ^ 0x9e3779b9) >>> 0);
   const n = 3 + R.int(0, 2);
-  const lo = Math.ceil(120 / BOARD_W);
-  const hi = Math.floor((WORLD_W - 120) / BOARD_W) - 1;
+  const lo = Math.ceil(EDGE / BOARD_W);
+  const hi = Math.floor((WORLD_W - EDGE) / BOARD_W) - 1;
   const banned = new Set();
   for (const cp of CHECKPOINTS) for (const d of [-14, 0, 14]) banned.add(Math.floor((cp + d) / BOARD_W));
   const out = [];
@@ -75,6 +101,41 @@ export function pickLooseBoards(seed) {
     out.push(i);
   }
   return out.sort((a, b) => a - b);
+}
+
+/** 1–2 runner rugs, 2–3 boards long, never over a loose board, never in the first/last 120 px. */
+export function pickRugs(seed, loose) {
+  const R = rng((seed ^ 0x2b79f00d) >>> 0);
+  const n = 1 + R.int(0, 1);
+  const lo = Math.ceil(EDGE / BOARD_W);
+  const hi = Math.floor((WORLD_W - EDGE) / BOARD_W) - 1;
+  const out = [];
+  for (let tries = 0; out.length < n && tries < 400; tries++) {
+    const len = 2 + R.int(0, 1);
+    const i = R.int(lo, hi - len + 1);
+    const boards = Array.from({ length: len }, (_, k) => i + k);
+    if (boards.some((b) => loose.includes(b))) continue;
+    if (out.some((r) => i < r.i + r.n + 2 && r.i < i + len + 2)) continue; // keep rugs apart
+    out.push({ i, n: len, x0: i * BOARD_W, x1: (i + len) * BOARD_W });
+  }
+  return out.sort((a, b) => a.i - b.i);
+}
+
+/** 2–3 rusty bolts, one per stretch of the corridor, never on a loose board. */
+export function pickDecoys(seed, loose) {
+  const R = rng((seed ^ 0xdec0b017) >>> 0);
+  const spans = [[150, 400], [430, 700], [730, 990]];
+  if (R.chance(0.5)) spans.splice(1 + R.int(0, 1), 1); // 2 or 3 bolts
+  const out = [];
+  for (const [a, b] of spans) {
+    for (let tries = 0; tries < 50; tries++) {
+      const x = R.int(a, b);
+      if (loose.includes(Math.floor(x / BOARD_W)) || x % BOARD_W < 3 || x % BOARD_W > BOARD_W - 4) continue;
+      out.push({ x, taken: false });
+      break;
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -93,17 +154,27 @@ export function createCorridor(opts = {}) {
   const sfx = (name, ...args) => { if (audio && typeof audio[name] === 'function') audio[name](...args); };
   const headX = (x, pose) => (chars && chars.listenerHeadX ? chars.listenerHeadX(x, pose) : x + pose.facing * 20);
 
-  const looseIdx = pickLooseBoards(seed);
-  const looseSet = new Set(looseIdx);
-  const art = buildCorridorArt({ exit, loose: looseIdx });
-  const marks = Array.isArray(opts.marks) ? opts.marks : [];
-  let chalk = paintChalk(opts.notes || [], marks);
-
-  let width = 480;
   // the app may hand us the timeline directly, as a ref object or as a getter
   let timeline = opts.timeline || null;
   const currentTimeline = () => timeline
     || (typeof opts.timelineRef === 'function' ? opts.timelineRef() : opts.timelineRef && opts.timelineRef.current) || null;
+
+  const looseIdx = pickLooseBoards(seed);
+  const looseSet = new Set(looseIdx);
+  const rugs = pickRugs(seed, looseIdx);
+  const decoys = pickDecoys(seed, looseIdx);
+  const art = buildCorridorArt({ exit, loose: looseIdx, rugs });
+  const marks = Array.isArray(opts.marks) ? opts.marks : [];
+  let chalk = paintChalk(opts.notes || [], marks);
+
+  // the door lock answers to the first letter of the call sign
+  const first = (opts.signal && opts.signal.letters && opts.signal.letters[0])
+    || (timeline && timeline.letters && timeline.letters[0]) || null;
+  const lock = first && first.code
+    ? { letter: String(first.ch || '?').toUpperCase(), code: first.code, entered: '', open: false, announced: false, wrongT: 0, wrong: '' }
+    : null;
+
+  let width = 480;
   const fx = rng(seed ^ 0x51f7); // cosmetic randomness (dust etc.)
 
   /* ---------------- state ---------------- */
@@ -111,23 +182,26 @@ export function createCorridor(opts = {}) {
   let camX = 0;
   let last = null;               // last signal sample
   let caughtCount = 0;
-  const reached = new Set();     // checkpoint indices already announced
+  let reached = new Set();       // checkpoint indices already announced
   let checkpoint = CHECKPOINTS[0];
-  let looseAnnounced = false;
-  let nearFlag = false, lastNear = -99;
+  let looseAnnounced = false, rugAnnounced = false;
+  let nearFlag = false, lastNear = -99, lastHunt = -99;
 
   const player = {
-    x: START_X, facing: 1, walking: false, phase: 0, stepTimer: 0, stoppedFor: 99, state: 'idle', flinchT: 0,
+    x: START_X, facing: 1, lastDir: 1, walking: false, phase: 0, stepTimer: 0, stoppedFor: 99, state: 'idle',
   };
   const L = {
     x: WORLD_W / 3 - 20, facing: 1, state: 'listen', phase: 0, alert: 0,
-    target: null, listenT: 0, retreatT: 0, patrol: WORLD_W / 3 - 20, speed: 0, crawlSent: -1,
-    agit: 0,                     // rises with every creak, decays; a trail of creaks makes it hunt faster
+    target: null, listenT: 0, searching: false, retreatT: 0, patrol: WORLD_W / 3 - 20, speed: 0, crawlSent: -1,
+    aware: 0, lastNoise: -99,
   };
-  let caught = null;             // { t, x }
+  let caught = null;             // { t, x, hunted }
   let exiting = null;            // { t, fired }
   let sos = null;                // { t, pulses, i }
   let prevBelowOn = false;
+  let carried = 0;               // bolts in the visitor's pocket
+  const thrown = [];             // bolts in flight / dropping through a seam
+  let rattle = 0;                // door rattle timer
 
   const dips = new Map();        // board index → seconds left (creak dip)
   const jolts = new Map();       // board index → seconds left (knock from below)
@@ -136,15 +210,20 @@ export function createCorridor(opts = {}) {
 
   const lampLv = LAMPS.map(() => 0.6);
   const lampDip = LAMPS.map(() => 0);
+  let lampsOut = 0;              // > 0: lamps dead (after a hunting catch)
   let reelAngle = 0, reelSpeed = 0;
   const vu = VU.map(() => 0);
   let doorOpen = 0;
+  let vig = 0;                   // danger vignette level 0..1
   const spillCache = [];
 
   /* ---------------- helpers ---------------- */
+  const hunting = () => L.aware >= TUNING.huntAt && !exiting;
   const listenerPose = () => ({ state: L.state, phase: L.phase, facing: L.facing, alert: L.alert, t: time });
   const lHead = () => headX(L.x, listenerPose());
   const boardAt = (x) => Math.floor(x / BOARD_W);
+  const onRug = (x) => rugs.some((r) => x >= r.x0 && x < r.x1);
+  const atDoor = () => player.x >= DOOR_TRIGGER - 0.5;
 
   function puff(x, n, up) {
     for (let i = 0; i < n; i++) {
@@ -168,18 +247,42 @@ export function createCorridor(opts = {}) {
 
   function setListenerHead(x) { L.x += x - lHead(); }
 
+  /** Something made a sound at x: awareness rises and the listener goes there. */
+  function noise(x, amount) {
+    const was = L.aware;
+    L.aware = Math.min(TUNING.awareMax, L.aware + amount);
+    L.lastNoise = time;
+    if (was < TUNING.huntAt && L.aware >= TUNING.huntAt && time - lastHunt > TUNING.huntCooldown) {
+      lastHunt = time;
+      announce('hunt');
+    }
+    if (sos) return;
+    L.target = x; L.listenT = 0; L.searching = false; L.retreatT = 0;
+  }
+
   /* ---------------- footfalls ---------------- */
   function footfall(sample) {
     const x = player.x;
-    const b = boardAt(x);
-    const loose = looseSet.has(b);
-    if (loose) {
+    if (onRug(x)) { sfx('footstep', true); return; }          // rugs swallow every step
+    if (looseSet.has(boardAt(x))) {
       if (sample.masked && sample.maskKind === 'dash') { sfx('footstep', true); return; }
       creak(x, true);
       return;
     }
-    if (sample.masked) { sfx('footstep', true); return; }
+    if (sample.masked) {
+      sfx('footstep', true);
+      // a hunting listener close by still follows the faint steps (it cannot catch on them);
+      // stand still, or walk on a rug, and it loses you
+      if (hunting() && !caught && !sos && Math.abs(lHead() - x) < TUNING.trackR) { L.target = x; L.lastNoise = time; L.listenT = 0; L.searching = false; }
+      return;
+    }
     creak(x, false);
+  }
+
+  /** Catch radius for a creak right now: grows with awareness, widest while hunting. */
+  function catchRadius(loud) {
+    const r = hunting() ? TUNING.catchRHunt : lerp(TUNING.catchR, TUNING.catchRAware, clamp(L.aware / TUNING.huntAt, 0, 1));
+    return r + (loud ? TUNING.loudBonus : 0);
   }
 
   function creak(x, loud) {
@@ -188,17 +291,13 @@ export function createCorridor(opts = {}) {
     dips.set(boardAt(x), 0.24);
     puff(x, loud ? 12 : 7, true);
     if (loud && !reduced()) shake = 0.28;
-    const r = loud ? TUNING.catchRLoud : TUNING.catchR;
-    if (!caught && Math.abs(lHead() - x) <= r && L.retreatT <= 0) { getCaught(x); return; }
-    L.target = x;
-    L.listenT = 0;
-    L.retreatT = 0;
-    L.agit = Math.min(4, L.agit + (loud ? 2 : 1));
-    L.lastCreak = time;
+    if (!caught && Math.abs(lHead() - x) <= catchRadius(loud) && L.retreatT <= 0) { getCaught(x); return; }
+    noise(x, loud ? TUNING.noiseLoose : TUNING.noiseCreak);
   }
 
   function getCaught(x) {
-    caught = { t: 0, x };
+    const hunted = hunting();
+    caught = { t: 0, x, hunted };
     caughtCount++;
     face(Math.sign(x - lHead()) || L.facing);
     setListenerHead(x + -L.facing * 4);
@@ -207,20 +306,111 @@ export function createCorridor(opts = {}) {
     sfx('caught');
     sfx('crawl', 0); L.crawlSent = 0;
     if (!reduced()) shake = 0.35;
+    // a catch while hunting costs every checkpoint: the lamps die and you start over
+    if (hunted) lampsOut = (reduced() ? TUNING.caughtTimeReduced : TUNING.caughtTime) + TUNING.lampsOut;
     onCaught(caughtCount, x);
-    announce('caught', { count: caughtCount });
+    announce('caught', { count: caughtCount, hunted });
   }
 
   function respawn() {
+    const hunted = caught && caught.hunted;
     caught = null;
-    player.x = checkpoint; player.facing = 1; player.walking = false; player.state = 'idle'; player.stoppedFor = 99;
+    if (hunted) { checkpoint = START_X; reached = new Set([0]); }
+    player.x = checkpoint; player.facing = 1; player.lastDir = 1; player.walking = false; player.state = 'idle'; player.stoppedFor = 99;
     let hx = checkpoint + TUNING.push;
     if (hx > DOOR.x0 - 30) hx = checkpoint - TUNING.push;
     L.facing = hx > checkpoint ? 1 : -1;
     setListenerHead(hx);
-    L.patrol = L.x; L.target = null; L.alert = 0; L.agit = 0; L.listenT = 1.5; L.retreatT = 0.9; L.state = 'retreat';
+    L.patrol = L.x; L.target = null; L.alert = 0; L.aware = 0; L.listenT = 1.5; L.searching = false;
+    L.retreatT = 0.9; L.state = 'retreat';
     dust.length = 0;
+    thrown.length = 0;
+    if (lock) lock.entered = '';
     snapCamera();
+  }
+
+  /* ---------------- decoys ---------------- */
+  /** Flick a bolt ~130 px in the facing direction (backward if the last move was back). */
+  function throwDecoy() {
+    if (!carried || caught || exiting || sos) return false;
+    carried--;
+    const dir = player.lastDir || 1;
+    const x0 = player.x + dir * 6;
+    const x1 = clamp(player.x + dir * TUNING.throwRange, 16, WORLD_W - 16);
+    thrown.push({ x0, x1, t: 0, landed: false });
+    sfx('whoosh');
+    announce('thrown', { x: x1, count: carried });
+    return true;
+  }
+
+  function updateDecoys(dt) {
+    if (!caught && !exiting) {
+      for (const d of decoys) {
+        if (d.taken || Math.abs(player.x - d.x) > TUNING.pickupR) continue;
+        d.taken = true;
+        carried++;
+        announce('pickup', { count: carried });
+      }
+    }
+    for (let i = thrown.length - 1; i >= 0; i--) {
+      const b = thrown[i];
+      b.t += dt;
+      if (!b.landed && b.t >= TUNING.throwTime) {
+        b.landed = true;
+        sfx('clink');
+        dips.set(boardAt(b.x1), 0.12);
+        for (let k = 0; k < 4; k++) dust.push({ x: b.x1 + fx.range(-4, 4), y: FLOOR_Y - 1, vx: fx.range(-10, 10), vy: fx.range(-14, -4), life: fx.range(0.3, 0.7), g: 40, col: fx.pick([C.umber3, C.tan]) });
+        noise(b.x1, TUNING.noiseDecoy); // a lure: it goes there, but this never catches anyone
+      }
+      if (b.t > TUNING.throwTime + 0.6) thrown.splice(i, 1);
+    }
+  }
+
+  /* ---------------- the door lock ---------------- */
+  const lockActive = () => !!(lock && !lock.open && atDoor() && !caught && !exiting);
+
+  function openDoor() {
+    exiting = { t: 0, fired: false };
+    player.state = 'exit'; player.facing = 1; player.walking = false;
+    sfx('door');
+    sfx('crawl', 0);
+    announce('door', { label: exit.label, path: exit.path });
+  }
+
+  function unlock() {
+    lock.open = true;
+    lock.entered = lock.code;
+    sfx('lock', 'open');
+    announce('lockOpen', { letter: lock.letter, code: lock.code });
+    openDoor();
+  }
+
+  function rattleDoor(bad) {
+    sfx('lock', 'wrong');
+    announce('lockWrong', { letter: lock.letter, code: lock.code });
+    lock.wrong = bad; lock.wrongT = 0.6; lock.entered = '';
+    rattle = 0.35;
+    noise(DOOR.cx - 10, TUNING.noiseRattle); // the handle rattles: it heard that
+  }
+
+  /** A Morse symbol from the telegraph key ('.' or '-'). Returns true if the lock took it. */
+  function keyed(symbol) {
+    if (!lockActive()) return false;
+    const sym = symbol === '-' || symbol === 'dash' ? '-' : '.';
+    const next = lock.entered + sym;
+    if (!lock.code.startsWith(next)) { rattleDoor(next); return true; }
+    lock.entered = next;
+    sfx('lock', 'click');
+    if (next === lock.code) unlock();
+    return true;
+  }
+
+  /** A typed letter (accessible alternative to keying the code). */
+  function letterTyped(ch) {
+    if (!lockActive()) return false;
+    if (String(ch).toUpperCase() === lock.letter) unlock();
+    else rattleDoor(String(ch).toUpperCase());
+    return true;
   }
 
   /* ---------------- secret: knock SOS back ---------------- */
@@ -235,7 +425,7 @@ export function createCorridor(opts = {}) {
       t += len + (i === 2 || i === 5 ? 3 * u : u);
     });
     sos = { t: 0, pulses, i: 0, end: t + 0.9 };
-    L.target = null; L.listenT = 0;
+    L.target = null; L.listenT = 0; L.searching = false;
   }
 
   /* ---------------- update ---------------- */
@@ -257,7 +447,8 @@ export function createCorridor(opts = {}) {
       caught.t += dt;
       if (caught.t >= (rm ? TUNING.caughtTimeReduced : TUNING.caughtTime)) respawn();
     } else {
-      const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      let dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      if (dir > 0 && atDoor()) dir = 0; // at the lock: pressing on only leans on the door
       if (dir) {
         if (!player.walking || player.facing !== dir) {
           player.walking = true;
@@ -265,6 +456,7 @@ export function createCorridor(opts = {}) {
           player.stepTimer = TUNING.firstStep;
           player.phase = 0.5 - TUNING.firstStep / (2 * TUNING.step);
         }
+        player.lastDir = dir;
         const v = dir > 0 ? TUNING.walk : TUNING.back;
         player.x = clamp(player.x + dir * v * dt, MIN_X, DOOR_TRIGGER);
         player.phase = (player.phase + dt / (2 * TUNING.step)) % 1;
@@ -278,10 +470,10 @@ export function createCorridor(opts = {}) {
       }
       if (!caught) {
         const danger = !s.masked && L.alert > 0.3;
-        player.state = player.walking ? 'walk' : (player.stoppedFor < 0.7 || danger ? 'hold' : 'idle');
+        player.state = player.walking ? 'walk' : atDoor() ? 'exit' : (player.stoppedFor < 0.7 || danger ? 'hold' : 'idle');
       }
 
-      // checkpoints, loose warning, door
+      // checkpoints, loose/rug hints, the door
       CHECKPOINTS.forEach((cp, i) => {
         if (!reached.has(i) && player.x >= cp) { reached.add(i); checkpoint = cp; announce('checkpoint', { index: i }); if (i === 1) L.patrol = Math.max(L.patrol, cp + 220); }
       });
@@ -291,16 +483,17 @@ export function createCorridor(opts = {}) {
           if (d > -12 && d < 44) { looseAnnounced = true; announce('loose'); break; }
         }
       }
-      if (!caught && player.x >= DOOR_TRIGGER) {
-        exiting = { t: 0, fired: false };
-        player.state = 'exit'; player.facing = 1; player.walking = false;
-        sfx('door');
-        sfx('crawl', 0);
-        announce('door', { label: exit.label, path: exit.path });
+      if (!rugAnnounced && onRug(player.x)) { rugAnnounced = true; announce('rug'); }
+      if (!caught && atDoor()) {
+        if (!lock) openDoor();
+        else if (!lock.announced) { lock.announced = true; announce('lock', { letter: lock.letter, code: lock.code }); }
       }
     }
     if (exiting) player.state = 'exit';
+    if (lock && lock.wrongT > 0) lock.wrongT -= dt;
+    rattle = Math.max(0, rattle - dt);
 
+    updateDecoys(dt);
     updateListener(dt, s, rm);
     updateWorld(dt, s, rm);
     updateCamera(dt);
@@ -324,39 +517,42 @@ export function createCorridor(opts = {}) {
       L.state = 'knock';
       L.phase = cur ? (sos.t - cur.t0) / (cur.t1 - cur.t0) : 0;
       L.alert = Math.max(0, L.alert - dt);
-      if (sos.t >= sos.end) { sos = null; L.state = 'listen'; L.alert = 0; L.listenT = 2; L.target = null; }
-    } else if (belowOn) {
-      // the answering letters are knocked from down here: stop and rap the boards
+      if (sos.t >= sos.end) { sos = null; L.state = 'listen'; L.alert = 0; L.aware = 0; L.listenT = 2; L.target = null; }
+    } else if (belowOn && !hunting()) {
+      // the answering letters are knocked from down here: stop and rap the boards (not while hunting)
       if (!prevBelowOn) knockFx();
       L.state = 'knock';
       L.phase = (L.phase + dt * 3) % 1;
     } else if (L.retreatT > 0) {
+      // backing off, away from the visitor
       L.retreatT -= dt;
       L.state = 'retreat';
-      L.x += L.facing * 10 * dt;
+      L.x += Math.sign(L.x - player.x || 1) * TUNING.retreat * dt;
       L.phase = (L.phase + dt * 0.8) % 1;
-      speed = 10;
+      speed = TUNING.retreat;
     } else if (L.target !== null) {
-      // Creak after creak: it stops following old sounds and hunts the walker itself.
-      const hunting = L.agit >= TUNING.huntAgit && time - (L.lastCreak ?? -99) < TUNING.huntMemory && !exiting;
-      if (hunting) L.target = player.x;
       const d = L.target - lHead();
       if (Math.abs(d) < 2) {
-        L.target = null; L.listenT = TUNING.listenTime; L.state = 'listen';
+        // reached the last noise: listen, then give up if nothing else is heard
+        L.target = null; L.listenT = TUNING.listenTime; L.searching = true; L.state = 'listen';
       } else {
         face(Math.sign(d));
         const close = Math.abs(d) < TUNING.lungeRange;
-        const boost = TUNING.agitation * Math.max(0, L.agit - 1); // a lone creak: spec speeds
-        speed = close ? TUNING.lunge * (1 + boost * 0.4) : Math.min(TUNING.huntMax, TUNING.crawl * (1 + boost));
-        if (hunting) speed = Math.max(speed, TUNING.huntMax);
+        speed = hunting() ? TUNING.walk * TUNING.huntSpeed : close ? TUNING.lunge : TUNING.crawl;
         L.x += Math.sign(d) * Math.min(Math.abs(d), speed * dt);
-        L.state = close ? 'lunge' : 'crawl';
+        L.state = close || hunting() ? 'lunge' : 'crawl';
         L.phase = (L.phase + dt * speed / 34) % 1;
       }
     } else if (L.listenT > 0) {
       L.listenT -= dt;
       L.state = 'listen';
       L.phase = (L.phase + dt * 0.5) % 1;
+      if (L.listenT <= 0 && L.searching) {
+        // heard nothing: it loses the trail and backs off
+        L.searching = false;
+        L.aware = Math.min(L.aware, TUNING.huntAt - 1);
+        L.retreatT = 1.2;
+      }
     } else {
       // idle: drift back to the patrol spot; if the visitor got far past, shadow them
       if (player.x - L.x > 240 && !exiting) L.patrol = clamp(player.x + 110, 60, DOOR.x0 - 60);
@@ -373,19 +569,25 @@ export function createCorridor(opts = {}) {
       }
     }
     prevBelowOn = belowOn;
-    L.agit = Math.max(0, L.agit - dt * TUNING.agitationDecay);
+    if (time - L.lastNoise > TUNING.awareHold) L.aware = Math.max(0, L.aware - TUNING.awareDecay * dt);
     L.x = clamp(L.x, 30, WORLD_W - 30);
 
-    // alert: rises while it's quiet and the visitor is close above it
+    // alert (ear ticks, eye glint): full while hunting, else rises in the quiet near the visitor
+    const dist = Math.abs(lHead() - player.x);
     if (!caught && !sos) {
-      const dist = Math.abs(lHead() - player.x);
-      const want = !s.masked && dist < 140 && !exiting ? smooth(1 - dist / 140) : L.target !== null ? 0.35 : 0;
+      let want = !s.masked && dist < 140 && !exiting ? smooth(1 - dist / 140) : L.target !== null ? 0.35 : 0;
+      if (hunting()) want = 1;
       L.alert += (want - L.alert) * Math.min(1, dt * (want > L.alert ? 4 : 1.5));
       // proximity announcement (rate-limited, with hysteresis)
       if (dist < TUNING.nearR && !nearFlag && time - lastNear > TUNING.nearCooldown && !exiting) {
         nearFlag = true; lastNear = time; announce('near');
       } else if (dist > TUNING.nearR + 30) nearFlag = false;
     }
+
+    // danger vignette: awareness, plus closeness while it is quiet
+    const quietNear = !s.masked && !exiting && dist < 140 ? smooth(1 - dist / 140) * 0.55 : 0;
+    const want = caught ? 1 : Math.max(hunting() ? 0.75 + 0.25 * clamp(L.aware - TUNING.huntAt, 0, 1) : (L.aware / TUNING.awareMax) * 0.6, quietNear);
+    vig += (want - vig) * Math.min(1, dt * 3);
 
     // crawl scrape level for audio
     const lvl = Math.round(clamp(speed / TUNING.lunge, 0, 1) * 20) / 20;
@@ -411,6 +613,7 @@ export function createCorridor(opts = {}) {
     if (dust.length > 140) dust.splice(0, dust.length - 140);
     shake = Math.max(0, shake - dt);
     if (rm) shake = 0;
+    lampsOut = Math.max(0, lampsOut - dt);
 
     // lamps: brighten with the signal level, occasional dip while quiet
     for (let i = 0; i < LAMPS.length; i++) {
@@ -441,7 +644,7 @@ export function createCorridor(opts = {}) {
     camX = clamp(camX, 0, WORLD_W - width);
   }
 
-  /* ---------------- render ---------------- */
+  /* ---------------- render caches ---------------- */
   function bulbColor(f) { return [C.amber3, C.amber4, C.amber5, C.bone][f]; }
   function lampFrame(i) { return clamp(Math.round(((lampLv[i] - 0.45) / 0.55) * 3), 0, 3); }
 
@@ -479,6 +682,36 @@ export function createCorridor(opts = {}) {
     return c;
   }
 
+  /** Red dithered danger frames at the scene edges, 5 strengths, built per width. */
+  let vigFrames = null;
+  function buildVignette(w) {
+    const r0 = hexToRgb(C.red0), r1 = hexToRgb(C.red1);
+    vigFrames = { w, frames: [null] };
+    for (let k = 1; k <= 5; k++) {
+      const lv = k / 5;
+      const { c, g } = makeCanvas(w, H);
+      const img = g.createImageData(w, H);
+      const d = img.data;
+      const m = 16 + 46 * lv;
+      for (let y = 0; y < H; y++) {
+        const ey = Math.max(0, 1 - Math.min(y, H - 1 - y) / (m * 0.75));
+        for (let x = 0; x < w; x++) {
+          const ex = Math.max(0, 1 - Math.min(x, w - 1 - x) / m);
+          const v = Math.max(ex, ey);
+          if (v <= 0) continue;
+          const a = v * v * (0.22 + 0.5 * lv);
+          if (bayer(x, y) >= a) continue;
+          const col = v > 0.7 && lv > 0.5 ? r1 : r0;
+          const o = (y * w + x) * 4;
+          d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+        }
+      }
+      g.putImageData(img, 0, 0);
+      vigFrames.frames.push(c);
+    }
+  }
+
+  /* ---------------- render ---------------- */
   function render(g) {
     const W = width;
     const cx = Math.round(camX);
@@ -494,13 +727,13 @@ export function createCorridor(opts = {}) {
     }
     const s = last || { on: false, level: 0, masked: false, source: null };
 
-    // 1. night sky through the window (parallax)
+    // 1. night sky through the window (parallax); the mast light blinks (steady with reduced motion)
     if (vis(WIN.x0, WIN.x1)) {
       const ww = WIN.x1 - WIN.x0;
       const src = clamp(Math.round(SKY.w - ww - SKY.parallax * camX), 0, SKY.w - ww);
       g.drawImage(art.sky, src, 0, ww, SKY.h, WIN.x0 - cx, WIN.y0, ww, SKY.h);
       const mx = SKY.mastX - src;
-      if (mx >= 1 && mx < ww - 1 && (time % 2.4) < 0.5) {
+      if (mx >= 1 && mx < ww - 1 && (rm || (time % 2.4) < 0.5)) {
         rect(g, WIN.x0 - cx + mx - 1, WIN.y0 + SKY.mastY - 1, 3, 3, C.red1);
         px(g, WIN.x0 - cx + mx, WIN.y0 + SKY.mastY, C.red4);
       }
@@ -509,17 +742,19 @@ export function createCorridor(opts = {}) {
     // 2. baked world
     g.drawImage(art.world, cx, 0, W, H, 0, 0, W, H);
 
-    // 3. lamp cones (dithered lit overlays) + bulbs
+    // 3. lamp cones (dithered lit overlays) + bulbs; dead for a moment after a hunting catch
+    const dead = lampsOut > 0 && (rm || lampsOut > 0.35 || fx() < 0.5);
     art.cones.forEach((cone, i) => {
       if (!vis(cone.x, cone.x + 150)) return;
+      const bx = cone.lx - cx;
+      if (dead) { rect(g, bx - 2, 43, 5, 2, C.umber1); return; }
       const f = lampFrame(i);
       g.drawImage(cone.frames[f], cone.x - cx, cone.y);
-      const bx = cone.lx - cx;
       rect(g, bx - 2, 43, 5, 2, bulbColor(f));
       px(g, bx, 45, f >= 2 ? C.bone : C.amber4);
     });
 
-    // 4. chalk notes (guestbook)
+    // 4. chalk notes (guestbook) + marks
     g.drawImage(chalk, cx, 0, W, NOTES_H, 0, 0, W, NOTES_H);
 
     // 5. live props
@@ -541,7 +776,7 @@ export function createCorridor(opts = {}) {
         rect(g, ACTIVITY.x + 1 - cx, ACTIVITY.y + 1, 2, 2, C.amber5);
       }
     }
-    if (vis(ANTENNA.x - 12, ANTENNA.x + 12) && (time % 1.6) < 0.8) {
+    if (vis(ANTENNA.x - 12, ANTENNA.x + 12) && (rm || (time % 1.6) < 0.8)) {
       const ax = ANTENNA.x - cx, ay = ANTENNA.y - 1;
       rect(g, ax - 1, ay - 1, 3, 3, C.red3); px(g, ax, ay, C.red4);
       for (const [r, col] of [[5, C.red2], [8, C.red1]]) {
@@ -564,23 +799,48 @@ export function createCorridor(opts = {}) {
       else g.drawImage(lb.raised, lb.x - cx, DECK_Y - 3 + wob);
     }
 
-    // 7. exit door: light under it grows as you approach, then it swings open
-    if (vis(DOOR.x0 - 80, DOOR.x1 + 80)) drawDoor(g, cx);
+    // 7. bolts lying on the boards, with a glint so they can be found
+    for (const d of decoys) {
+      if (d.taken || !vis(d.x - 4, d.x + 4)) continue;
+      const x = d.x - cx, y = DECK_Y + 4;
+      rect(g, x - 1, y, 3, 1, C.umber1); px(g, x, y - 1, C.tan); px(g, x + 1, y - 1, C.umber3);
+      const glint = rm || ((time + d.x * 0.013) % 1.7) < 0.3;
+      if (glint) { px(g, x + 1, y - 2, C.bone); if (!rm) { px(g, x, y - 2, C.amber4); px(g, x + 2, y - 2, C.amber4); } }
+    }
 
-    // 8. characters
+    // 8. exit door: light under it grows as you approach, the lock plate, then it swings open
+    if (vis(DOOR.x0 - 80, DOOR.x1 + 80)) drawDoor(g, cx, rm);
+
+    // 9. characters
     if (chars) {
       if (vis(L.x - 60, L.x + 60)) chars.drawListener(g, Math.round(L.x - cx), GROUND_Y, listenerPose(), UNDER_Y);
       // walk/hold use the gait phase; flinch/exit are one-shot animations (phase = progress)
       let phase = player.phase;
       if (player.state === 'flinch' && caught) phase = clamp(caught.t / 0.5, 0, 1);
-      if (player.state === 'exit' && exiting) phase = clamp(exiting.t / 0.6, 0, 1);
+      if (player.state === 'exit') phase = exiting ? clamp(exiting.t / 0.6, 0, 1) : 0.35;
       chars.drawPlayer(g, Math.round(player.x - cx), FLOOR_Y, {
         state: player.state, phase, facing: player.facing, t: time,
       });
       if (caught) chars.drawHand(g, Math.round(caught.x - cx), FLOOR_Y, caught.t);
     }
 
-    // 9. knock marks during the SOS answer: little ticks springing off the boards
+    // 10. thrown bolts: a small arc, then they drop through a seam
+    for (const b of thrown) {
+      const u = clamp(b.t / TUNING.throwTime, 0, 1);
+      let x = lerp(b.x0, b.x1, u), y = lerp(FLOOR_Y - 40, FLOOR_Y - 2, u) - 30 * 4 * u * (1 - u);
+      if (b.landed) { x = b.x1; y = FLOOR_Y - 2 + (b.t - TUNING.throwTime) * 30; }
+      if (y > FLOOR_Y && y < UNDER_Y) continue; // inside the board
+      if (!b.landed) { // a short trail so the arc reads
+        const u2 = clamp((b.t - 0.05) / TUNING.throwTime, 0, 1);
+        const tx = lerp(b.x0, b.x1, u2), ty = lerp(FLOOR_Y - 40, FLOOR_Y - 2, u2) - 30 * 4 * u2 * (1 - u2);
+        px(g, Math.round(tx - cx), Math.round(ty), C.umber3);
+      }
+      rect(g, Math.round(x - cx), Math.round(y), 2, 2, C.tan);
+      px(g, Math.round(x - cx), Math.round(y), C.bone);
+      px(g, Math.round(x - cx) + 1, Math.round(y) + 1, C.umber1);
+    }
+
+    // 11. knock marks during the SOS answer: little ticks springing off the boards
     if (sos) {
       const cur = sos.pulses.find((q) => sos.t >= q.t0 && sos.t < q.t1);
       if (cur) {
@@ -589,10 +849,19 @@ export function createCorridor(opts = {}) {
       }
     }
 
-    // 10. dust
+    // 12. dust
     for (const d of dust) px(g, Math.round(d.x - cx), Math.round(d.y), d.col);
 
-    // 11. caught: a burst of muffled static (never with reduced motion)
+    // 13. danger vignette (pulses while hunting; static with reduced motion)
+    let v = vig;
+    if (hunting() && !rm) v += 0.1 * Math.sin(time * 5.5);
+    const lv = clamp(Math.round(v * 5), 0, 5);
+    if (lv > 0) {
+      if (!vigFrames || vigFrames.w !== W) buildVignette(W);
+      g.drawImage(vigFrames.frames[lv], 0, 0);
+    }
+
+    // 14. caught: a burst of muffled static (never with reduced motion)
     if (caught && !rm) {
       const k = 1 - caught.t / TUNING.caughtTime;
       const n = Math.round(380 * k);
@@ -610,7 +879,7 @@ export function createCorridor(opts = {}) {
     g.drawImage(art.world, x, DECK_Y, BOARD_W, h, x - cx, DECK_Y + dy, BOARD_W, h);
   }
 
-  function drawDoor(g, cx) {
+  function drawDoor(g, cx, rm) {
     const dist = DOOR.cx - player.x;
     const near = exiting ? 1 : smooth(clamp(1 - dist / 420, 0, 1));
     const level = exiting ? 4 : clamp(Math.round(near * 3), 0, 3);
@@ -627,15 +896,40 @@ export function createCorridor(opts = {}) {
       const pw = Math.max(3, Math.round(w * (1 - 0.82 * smooth(doorOpen))));
       g.drawImage(art.doorPanel, 0, 0, w, h, DOOR.x0 - cx, DOOR.top, pw, h);
       rect(g, DOOR.x0 + pw - cx, DOOR.top, 1, h, C.umber0);
-    } else {
-      g.drawImage(art.doorPanel, DOOR.x0 - cx, DOOR.top);
+      return;
     }
+    const jig = rattle > 0 && !rm ? (Math.floor(rattle * 40) % 2 ? 1 : -1) : 0;
+    const dx = DOOR.x0 - cx + jig;
+    g.drawImage(art.doorPanel, dx, DOOR.top);
+    if (lock) drawLockPlate(g, dx + 4, DOOR.top + 31);
+  }
+
+  /** Brass plate: the engraved letter, then the symbols keyed so far (red flash when wrong). */
+  function drawLockPlate(g, x, y) {
+    const w = 44, h = 11;
+    rect(g, x, y, w, h, C.umber0);
+    rect(g, x + 1, y + 1, w - 2, h - 2, C.amber1);
+    rect(g, x + 1, y + 1, w - 2, 1, C.amber3);
+    rect(g, x + 1, y + h - 2, w - 2, 1, C.amber0);
+    px(g, x + 1, y + 1, C.amber4);
+    drawText(g, lock.letter, x + 2, y + 2 - CAP_TOP, { color: C.umber0 });
+    const wrong = lock.wrongT > 0;
+    const shown = wrong ? lock.wrong : lock.entered;
+    const col = wrong ? C.red3 : lock.open ? C.amber5 : C.ink;
+    let sx = x + 10;
+    for (const sym of shown) {
+      if (sx > x + w - 4) break;
+      if (sym === '-') { rect(g, sx, y + 5, 5, 2, col); sx += 7; }
+      else if (sym === '.') { rect(g, sx, y + 5, 2, 2, col); sx += 4; }
+    }
+    if (!shown && !lock.open) for (let k = 0; k < lock.code.length; k++) px(g, x + 11 + k * 4, y + 6, C.amber0); // empty slots
   }
 
   /* ---------------- public API ---------------- */
   function resize(aspect) {
     width = clamp(Math.round(H * (aspect || 16 / 9)), 320, 480);
     camX = clamp(camX, 0, WORLD_W - width);
+    buildVignette(width);
   }
 
   function getHud() {
@@ -644,12 +938,18 @@ export function createCorridor(opts = {}) {
       const d = i * BOARD_W + BOARD_W / 2 - player.x;
       return d > -14 && d < 36;
     });
+    const here = atDoor() && !caught;
     return {
       progress: clamp((player.x - START_X) / (DOOR_TRIGGER - START_X), 0, 1),
       nearLoose,
       listenerNear: Math.abs(hx - player.x) < TUNING.nearR + 10,
       state: last && last.masked ? 'safe' : 'quiet',
       caughtCount,
+      decoys: carried,
+      aware: clamp(L.aware / TUNING.awareMax, 0, 1),
+      hunting: hunting(),
+      atDoor: here,
+      lock: lock && (here || lock.open) ? { letter: lock.letter, code: lock.code, entered: lock.entered, open: lock.open } : null,
     };
   }
 
@@ -660,23 +960,26 @@ export function createCorridor(opts = {}) {
 
   /** Harness/debug view of the internal state (not part of the contract). `{ x }` teleports the visitor. */
   function debug(cmd) {
-    if (cmd && Number.isFinite(cmd.x)) { player.x = clamp(cmd.x, MIN_X, DOOR_TRIGGER - 1); snapCamera(); }
+    if (cmd && Number.isFinite(cmd.x)) { player.x = clamp(cmd.x, MIN_X, DOOR_TRIGGER); snapCamera(); }
     return {
       player: { x: Math.round(player.x), state: player.state, phase: +player.phase.toFixed(2) },
-      listener: { x: Math.round(L.x), head: Math.round(lHead()), state: L.state, target: L.target === null ? null : Math.round(L.target), alert: +L.alert.toFixed(2), agit: +L.agit.toFixed(2), speed: Math.round(L.speed), patrol: Math.round(L.patrol) },
-      camX: Math.round(camX), loose: looseIdx.map((i) => i * BOARD_W), checkpoint, caught: !!caught, exiting: !!exiting, sos: !!sos,
+      listener: { x: Math.round(L.x), head: Math.round(lHead()), state: L.state, target: L.target === null ? null : Math.round(L.target), alert: +L.alert.toFixed(2), aware: +L.aware.toFixed(2), hunting: hunting(), speed: Math.round(L.speed), patrol: Math.round(L.patrol) },
+      camX: Math.round(camX), loose: looseIdx.map((i) => i * BOARD_W), rugs: rugs.map((r) => [r.x0, r.x1]), decoys: decoys.map((d) => (d.taken ? -d.x : d.x)), carried,
+      checkpoint, caught: !!caught, exiting: !!exiting, sos: !!sos, lock: lock && { ...lock },
     };
   }
 
   snapCamera();
-  // warm the lazy door-light caches now so the approach never hitches
+  // warm the lazy caches now so nothing hitches mid-walk
   for (let i = 0; i <= 4; i++) getSpill(i);
   getDoorLight();
+  buildVignette(width);
 
   return {
     height: H,
     get width() { return width; },
-    resize, update, render, getHud, secretAnswer, setNotes, setTimeline, debug,
+    resize, update, render, getHud, secretAnswer, setNotes, setTimeline,
+    throwDecoy, keyed, letterTyped, debug,
     get timeline() { return currentTimeline(); },
   };
 }

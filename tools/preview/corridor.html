@@ -22,7 +22,7 @@
 <body>
 <div class="controls">
   <strong>corridor.js</strong>
-  <span class="cap">←/→ or A/D walk · S secret answer · R restart</span>
+  <span class="cap">←/→ walk · E throw bolt · . / - key the lock · at the door: type the letter · S secret · R restart</span>
 </div>
 <div class="controls">
   <label>path <input type="text" id="path" value="/wrok"></label>
@@ -85,6 +85,29 @@ const audio = new Proxy({}, {
   },
 });
 
+/* Mirror of app.js makeTimeline(): tighten letter spacing / slow the key until at least
+   42% of the loop is walkable (after 0.25 s reaction per masked stretch). */
+function walkableShare(tl) {
+  const n = 480, dt = tl.duration / n;
+  let run = 0, total = 0;
+  for (let i = 0; i <= n; i++) {
+    const on = i < n && tl.sample((i + 0.5) * dt).masked;
+    if (on) run += dt; else if (run) { total += Math.max(0, run - 0.25); run = 0; }
+  }
+  return total / tl.duration;
+}
+function appTimeline(letters) {
+  let tl = null;
+  for (const k of [1, 1.15, 1.3, 1.45]) {
+    for (let f = 2.0; f >= 1.2 - 1e-9; f -= 0.2) {
+      tl = sig.createTimeline(letters, { unit: 0.12 * k, farnsworth: f, tail: 0.18 });
+      if (walkableShare(tl) >= 0.42) return tl;
+    }
+  }
+  return tl;
+}
+window.__appTimeline = (path) => appTimeline(sig.deriveSignal(path).letters);
+
 let aspect = 16 / 9;
 let corridor, timeline, sigTime = 0, lastAnn = [];
 const keys = { left: false, right: false };
@@ -94,7 +117,7 @@ function build() {
   let letters, seed;
   if (sig) { const d = sig.deriveSignal(path); letters = d.letters; seed = d.seed; }
   else { letters = stubs.stubLetters('WROK'); seed = 12345; }
-  timeline = (sig || stubs).createTimeline(letters);
+  timeline = sig ? appTimeline(letters) : stubs.createTimeline(letters);
   sigTime = 0;
   lastAnn = [];
   corridor = createCorridor({
@@ -134,6 +157,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
   if (e.key === 'ArrowLeft' || e.key === 'a') { keys.left = true; e.preventDefault(); }
   if (e.key === 'ArrowRight' || e.key === 'd') { keys.right = true; e.preventDefault(); }
+  const hud = corridor.getHud();
+  if (hud.lock && !hud.lock.open && /^[a-z0-9]$/i.test(e.key) && !e.repeat) { corridor.letterTyped(e.key.toUpperCase()); return; }
+  if (e.key === '.' || e.key === '-') { corridor.keyed(e.key); return; }
+  if (e.key === 'e') corridor.throwDecoy();
   if (e.key === 's') corridor.secretAnswer();
   if (e.key === 'r') build();
 });

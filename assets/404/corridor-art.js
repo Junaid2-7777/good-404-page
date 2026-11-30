@@ -1069,14 +1069,51 @@ function paintMarks(g, marks) {
 }
 
 /* ------------------------------------------------------------------ */
+/* rugs                                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A worn runner rug lying on the planks (x0..x1): faded red field, umber border
+ * stripes, a small diamond motif, threadbare patches, a lip draped over the
+ * floor edge and fringe at both ends. Footfalls on it are silent.
+ */
+function paintRug(g, R, x0, x1) {
+  const w = x1 - x0;
+  const top = DECK_Y + 1;               // back edge on the deck
+  // top surface
+  rect(g, x0, top, w, 1, C.red0);
+  rect(g, x0, top + 1, w, 1, C.umber3);
+  rect(g, x0, top + 2, w, 3, C.red1);
+  rect(g, x0, top + 5, w, 1, C.umber3);
+  // diamond motif along the middle
+  for (let x = x0 + 4; x < x1 - 3; x += 8) {
+    px(g, x, top + 3, C.red0); px(g, x - 1, top + 3, C.umber2); px(g, x + 1, top + 3, C.umber2);
+    px(g, x, top + 2, C.umber2); px(g, x, top + 4, C.umber2);
+  }
+  // draped lip over the front edge of the boards
+  rect(g, x0, FLOOR_Y, w, 1, C.red1);
+  rect(g, x0, FLOOR_Y + 1, w, 1, C.umber2);
+  rect(g, x0, FLOOR_Y + 2, w, 1, C.red0);
+  for (let x = x0; x < x1; x += 2) px(g, x, FLOOR_Y + 3, R.chance(0.7) ? C.sand : C.tan);
+  // wear: threadbare dither + scuffs
+  for (let y = top + 1; y < FLOOR_Y + 3; y++) for (let x = x0; x < x1; x++) if (bayer(x, y) < 0.12 && R() < 0.6) px(g, x, y, C.umber2);
+  for (let i = 0; i < 3; i++) { const sx = R.int(x0 + 4, x1 - 10); rect(g, sx, top + 2 + R.int(0, 2), R.int(3, 7), 1, C.red0); }
+  // fringe at both ends
+  for (let y = top + 1; y < FLOOR_Y + 3; y += 2) {
+    px(g, x0 - 1, y, C.sand); px(g, x0 - 2, y + (R.chance(0.5) ? 1 : 0), C.tan);
+    px(g, x1, y, C.sand); px(g, x1 + 1, y + (R.chance(0.5) ? 1 : 0), C.tan);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* entry point                                                         */
 /* ------------------------------------------------------------------ */
 
 /**
  * Bake every static layer for one corridor.
- * @param {{ exit:{label:string,path:string}, loose:number[] }} opts
+ * @param {{ exit:{label:string,path:string}, loose:number[], rugs?:{x0:number,x1:number}[] }} opts
  */
-export function buildCorridorArt({ exit, loose }) {
+export function buildCorridorArt({ exit, loose, rugs = [] }) {
   const R = rng(0x404c0de); // fixed art seed: the room always looks the same
   const { c: bake, g } = softCanvas(WORLD_W, H);
   const mask = new Uint8Array(WORLD_W * H);
@@ -1102,6 +1139,10 @@ export function buildCorridorArt({ exit, loose }) {
   paintClockAndCabinet(g, R);
   paintDoorFrame(g, exit);
   for (const lx of LAMPS) paintLamp(g, lx);
+
+  // rugs lie on the planks (seeded per address; never over loose boards)
+  const RR = rng(0x7a9 + rugs.length);
+  for (const r of rugs) paintRug(g, RR, r.x0, r.x1);
 
   // loose boards: copy sprites, then cut the slots out of the deck
   const looseSprites = loose.map((i) => makeLooseSprites(bake, i, R));
