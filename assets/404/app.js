@@ -64,9 +64,18 @@ const root = document.documentElement;
 
 // UI strings that are not part of the shared i18n table.
 const EXTRA = {
-  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close' },
-  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें' },
-  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar' },
+  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close',
+    rug: 'A rug. Your steps make no sound here.', pickup: 'You pocket a rusty bolt. Throw it (E) to lure it away.', thrown: 'Clink. It turns toward the sound.',
+    lock: 'The door is locked. Key {letter} {code} — or type {letter}.', lockWrong: 'Wrong code. The handle rattles…', lockOpen: 'The lock gives.',
+    hunt: 'It is hunting you. Stand still.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
+  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें',
+    rug: 'दरी। यहाँ क़दमों की आवाज़ नहीं होती।', pickup: 'आपने एक ज़ंग लगा बोल्ट उठाया। उसे भटकाने के लिए फेंकें (E)।', thrown: 'खनक। वह आवाज़ की ओर मुड़ता है।',
+    lock: 'दरवाज़ा बंद है। {letter} {code} टैप करें — या {letter} टाइप करें।', lockWrong: 'ग़लत कोड। हैंडल खड़खड़ाया…', lockOpen: 'ताला खुल गया।',
+    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
+  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar',
+    rug: 'Una alfombra. Aquí tus pasos no suenan.', pickup: 'Te guardas un perno oxidado. Lánzalo (E) para despistarlo.', thrown: 'Clinc. Se gira hacia el sonido.',
+    lock: 'La puerta está cerrada. Teclea {letter} {code} — o escribe {letter}.', lockWrong: 'Código incorrecto. El picaporte traquetea…', lockOpen: 'La cerradura cede.',
+    hunt: 'Te está cazando. Quédate quieto.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
 };
 const tx = (key, params) => {
   const table = EXTRA[getLang()] || EXTRA.en;
@@ -161,6 +170,10 @@ const el = {
   padBack: $('pad-back'),
   padWalk: $('pad-walk'),
   padKey: $('pad-key'),
+  padThrow: $('pad-throw'),
+  throwBtn: $('throw-btn'),
+  throwCount: $('throw-count'),
+  hint: $('hint'),
   sound: $('sound-btn'),
   lang: $('lang-btn'),
   offline: $('offline-chip'),
@@ -300,14 +313,18 @@ function say(text, { danger = false, toast = true, key = text } = {}) {
   toastTimer = setTimeout(() => el.toast.classList.remove('is-on'), 2600);
 }
 
-const DANGER = new Set(['creak', 'near', 'caught']);
+const DANGER = new Set(['creak', 'near', 'caught', 'lockWrong', 'hunt']);
+const APP_EVENTS = new Set(['rug', 'pickup', 'thrown', 'lock', 'lockWrong', 'lockOpen', 'hunt']);
+const prettyCode = (code) => String(code || '').replace(/\./g, '·').replace(/-/g, '−');
 let checkpoints = 0;
 function announce(key, params) {
   // The first lamp is where you start; only later lamps are worth a message.
   if (key === 'checkpoint' && checkpoints++ === 0) return;
   const p = { ...(params || {}) };
   if (key === 'door' && !p.label && S.exit) p.label = exitName(S.exit);
-  say(t(key === 'loose' ? 'looseBoard' : key, p), { danger: DANGER.has(key), key });
+  if (p.code) p.code = prettyCode(p.code);
+  const text = APP_EVENTS.has(key) ? tx(key, p) : t(key === 'loose' ? 'looseBoard' : key, p);
+  say(text, { danger: DANGER.has(key), key });
 }
 
 /* ------------------------------------------------------------------ */
@@ -316,6 +333,7 @@ function announce(key, params) {
 
 function setScene(name) {
   S.scene = name;
+  if (name !== 'corridor' && S.audio && S.audio.heartbeat) S.audio.heartbeat(0);
   root.dataset.scene = name;
   const panel = name === 'loading' ? 'map' : name;
   for (const [k, p] of Object.entries(el.panels)) p.hidden = k !== panel;
@@ -457,6 +475,8 @@ async function enterCorridor(exit) {
   S.corridor = prebuilt.get(exit.id) || buildCorridor(exit);
   prebuilt.delete(exit.id);
   if (S.corridor.setNotes) S.corridor.setNotes(wallNotes());
+  hud.decoys = -1;
+  hud.lock = '';
   buildMeter();
   staticFlash();
   setScene('corridor');
@@ -543,7 +563,7 @@ addEventListener('pageshow', (e) => {
 /* HUD: Morse meter + state                                            */
 /* ------------------------------------------------------------------ */
 
-const hud = { letter: -1, pulse: NaN, state: '', progressAt: 0 };
+const hud = { letter: -1, pulse: NaN, state: '', decoys: -1, lock: '' };
 
 function buildMeter() {
   el.meterLetters.textContent = '';
@@ -585,12 +605,31 @@ function updateHud(sample) {
       kids[i].classList.toggle('is-done', i !== sample.pulseIndex && i < done);
     }
   }
-  const state = sample.masked ? (sample.source === 'below' ? 'knock' : 'crackle') : 'quiet';
+  const h = S.corridor && S.corridor.getHud ? S.corridor.getHud() : {};
+  const hunted = !!h.hunting && !sample.masked;
+  const state = hunted ? 'hunted' : sample.masked ? (sample.source === 'below' ? 'knock' : 'crackle') : 'quiet';
   if (state !== hud.state) {
     hud.state = state;
-    el.stateText.textContent = t(state === 'knock' ? 'stateKnock' : state === 'crackle' ? 'stateCrackle' : 'stateQuiet');
-    el.state.classList.toggle('is-safe', state !== 'quiet');
+    el.stateText.textContent = state === 'hunted' ? tx('hunted') : t(state === 'knock' ? 'stateKnock' : state === 'crackle' ? 'stateCrackle' : 'stateQuiet');
+    el.state.classList.toggle('is-safe', state === 'knock' || state === 'crackle');
+    el.state.classList.toggle('is-hunted', state === 'hunted');
   }
+  // bolts in hand
+  const decoys = h.decoys || 0;
+  if (decoys !== hud.decoys) {
+    hud.decoys = decoys;
+    el.throwBtn.hidden = decoys < 1;
+    el.padThrow.hidden = decoys < 1;
+    el.throwCount.textContent = decoys > 1 ? `×${decoys}` : '';
+  }
+  // the locked door replaces the walking hint
+  const lockKey = h.lock && !h.lock.open ? `${h.lock.letter}${h.lock.entered || ''}` : '';
+  if (lockKey !== hud.lock) {
+    hud.lock = lockKey;
+    el.hint.textContent = lockKey ? tx('lockHint', { letter: h.lock.letter, code: prettyCode(h.lock.code) }) : t('hintWalk');
+  }
+  // a heartbeat that quickens as it closes in (sound only)
+  if (S.audio && S.audio.heartbeat) S.audio.heartbeat(Math.max(h.aware || 0, h.listenerNear && !sample.masked ? 0.5 : 0));
 }
 
 /** Number of finished pulses in the current letter (from the timeline). */
@@ -761,6 +800,16 @@ addEventListener('keydown', (e) => {
 
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) typed(e.key);
 
+  if (S.scene === 'corridor' && S.corridor) {
+    const h = S.corridor.getHud ? S.corridor.getHud() : {};
+    if (h.lock && !h.lock.open && /^[a-z0-9]$/i.test(e.key) && S.corridor.letterTyped) {
+      if (!e.repeat) S.corridor.letterTyped(e.key.toUpperCase());
+      e.preventDefault();
+      return;
+    }
+    if ((e.key === 'e' || e.key === 'E') && !e.repeat) { throwDecoy(); e.preventDefault(); return; }
+  }
+
   if (S.scene === 'corridor') {
     if (WALK_RIGHT.has(e.key)) { S.input.right = true; el.padWalk.classList.add('is-held'); e.preventDefault(); }
     else if (WALK_LEFT.has(e.key)) { S.input.left = true; el.padBack.classList.add('is-held'); e.preventDefault(); }
@@ -800,6 +849,14 @@ function holdButton(btn, on, off) {
 holdButton(el.padWalk, () => { S.input.right = true; }, () => { S.input.right = false; });
 holdButton(el.padBack, () => { S.input.left = true; }, () => { S.input.left = false; });
 holdButton(el.padKey, () => keyDown(), () => keyUp());
+
+/** Flick a bolt: a noise somewhere else for the listener to chase. */
+function throwDecoy() {
+  if (S.scene !== 'corridor' || !S.corridor || !S.corridor.throwDecoy) return;
+  S.corridor.throwDecoy();
+}
+el.throwBtn.addEventListener('click', throwDecoy);
+el.padThrow.addEventListener('click', throwDecoy);
 
 // Clicking a door on the junction close-up picks it.
 el.stage.addEventListener('click', (e) => {
@@ -882,6 +939,7 @@ function keyUp() {
   key.lastUp = performance.now();
   if (S.audio) S.audio.key(false);
   el.padKey.classList.remove('is-held');
+  if (S.scene === 'corridor' && S.corridor && S.corridor.keyed) S.corridor.keyed(key.code.slice(-1));
   showKeyed();
 }
 function tickKey(now) {

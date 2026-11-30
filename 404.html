@@ -120,6 +120,9 @@
           <button class="pad-btn" id="pad-back" type="button" aria-label="Step back">
             <svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h1v6H5zM4 2h1v4H4zM3 3h1v2H3z"/></svg>
           </button>
+          <button class="pad-btn pad-throw" id="pad-throw" type="button" aria-label="Throw a bolt" data-x-label="throwBtn" hidden>
+            <svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M1 5h2v2H1zM3 3h1v2H3zM4 2h2v1H4zM6 3h1v1H6z"/></svg>
+          </button>
           <button class="pad-btn pad-key" id="pad-key" type="button" aria-label="Telegraph key — tap Morse">
             <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 12h12v2H2zM4 10h8v2H4zM7 6h2v4H7zM5 4h6v2H5z"/></svg>
           </button>
@@ -128,6 +131,7 @@
           </button>
         </div>
         <p class="panel-foot corridor-tools">
+          <button class="text-btn throw-btn" id="throw-btn" type="button" hidden><span data-x="throwBtn">Throw a bolt</span> <span class="throw-count" id="throw-count"></span> <kbd>E</kbd></button>
           <button class="text-btn" id="slow-signal" type="button" aria-pressed="false"><span data-i18n="slowSignal">Slow signal</span> <span class="switch" aria-hidden="true"></span></button>
           <a class="text-btn skip-offer" id="skip-offer" href="https://junaidahamed.runs-on.dev/" hidden></a>
           <button class="text-btn" id="back-map-2" type="button"><span data-i18n="backToMap">Back to the map</span> <kbd>Esc</kbd></button>

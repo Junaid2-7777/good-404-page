@@ -285,6 +285,13 @@ html.is-cut .loader-404 { color: var(--red3); }
 .panel-corridor { padding-top: 20px; }
 .hint { margin-top: 0; }
 .skip-offer { color: var(--amber3); }
+.throw-btn { color: var(--sand); }
+.throw-count { color: var(--amber3); }
+.pad-throw { width: 64px; color: var(--sand); }
+.pad-btn[hidden] { display: none; }
+.meter-state.is-hunted { color: var(--red4); animation: hunted .8s steps(2) infinite; }
+.meter-state.is-hunted .state-dot { background: currentColor; box-shadow: 0 0 12px rgba(255, 92, 97, .8); }
+@keyframes hunted { 50% { opacity: .55; } }
 
 .pad { display: none; justify-content: center; gap: 12px; margin: 16px 0 0; }
 .pad-btn {
