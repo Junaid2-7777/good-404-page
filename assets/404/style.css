@@ -513,7 +513,9 @@ html[data-scene='corridor'] .brand { border-bottom-color: transparent; }
   .pad { margin-top: 10px; }
   .coach { padding: 10px 12px; }
   .coach-title { font-size: var(--fs-s); }
-  .coach-stage { top: 10%; }
+  .coach-stage { top: 6%; }
+  .coach-extra { display: none; }
+  .coach-close { margin-top: 6px; min-height: 32px; }
   .code-letter { font-size: var(--fs-s); }
   .sym-dash { width: 28px; }
   .pad-btn { height: 56px; }

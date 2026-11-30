@@ -757,7 +757,7 @@ function buildMoveCoach(title, body) {
   title.textContent = touchUI() ? tx('coachMoveTitleTouch') : tx('coachMoveTitle');
   const line = h('p');
   line.append(h('span', 'chip-walk', tx('coachWalk')), ` ${tx('coachWalkWhen')} · `, h('span', 'chip-stop', tx('coachStop')), ` ${tx('coachStopWhen')}`);
-  body.append(line, h('p', '', tx('coachMeter')), h('p', '', tx('coachMoveAlt')));
+  body.append(line, h('p', 'coach-extra', tx('coachMeter')), h('p', 'coach-extra', tx('coachMoveAlt')));
 }
 
 function buildDoorCoach(lock, wrong) {
