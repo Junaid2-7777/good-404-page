@@ -1,0 +1,927 @@
+// 404 — app shell.
+// Owns the DOM, the loading phase, scene flow (map → junction → corridor),
+// the shared Morse clock, input, HUD, sound/language toggles, the quick exit,
+// the SOS secret and the guestbook. Heavy scenes are imported lazily with a
+// visible progress bar; the explanation and every exit work before they load.
+
+import { makeCanvas, prefersReducedMotion } from './pixel.js';
+import { HOME, SECRET, matchRoute } from './routes.js';
+import { deriveSignal, createTimeline, decodeMorse } from './signal.js';
+import { t, setLang, getLang, detectLang, LANGS, NOTE_PARTS, noteText, notePartLabel } from './i18n.js';
+
+/* ------------------------------------------------------------------ */
+/* constants & tiny helpers                                            */
+/* ------------------------------------------------------------------ */
+
+const UNIT_NORMAL = 0.12;
+const UNIT_SLOW = 0.18;
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const root = document.documentElement;
+
+// UI strings that are not part of the shared i18n table.
+const EXTRA = {
+  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.' },
+  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।' },
+  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.' },
+};
+const tx = (key, params) => {
+  const table = EXTRA[getLang()] || EXTRA.en;
+  let s = table[key] ?? EXTRA.en[key] ?? key;
+  if (params) for (const k in params) s = s.split(`{${k}}`).join(String(params[k]));
+  return s;
+};
+
+const isTyping = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+const isInteractive = (el) => !!el && (isTyping(el) || el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'SUMMARY');
+
+/** Render a template like "Did you mean {label}?" into `el`, inserting DOM nodes for slots. */
+function renderTemplate(el, key, slots) {
+  const marks = {};
+  for (const k in slots) marks[k] = `\u0001${k}\u0001`;
+  const str = t(key, marks);
+  el.textContent = '';
+  for (const part of str.split('\u0001')) {
+    if (slots[part]) el.append(slots[part]);
+    else if (part) el.append(document.createTextNode(part));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* state                                                               */
+/* ------------------------------------------------------------------ */
+
+const signal = deriveSignal(location.pathname);
+const match = matchRoute(location.pathname);
+const altExit = match && !match.isHome ? match : null;
+const HOME_EXIT = { id: 'home', label: HOME.label, path: HOME.path, href: HOME.href };
+
+const S = {
+  scene: 'loading',
+  ready: false,
+  failed: false,
+  pendingFind: false,
+  reduced: prefersReducedMotion(),
+  slow: false,
+  timeline: createTimeline(signal.letters, { unit: UNIT_NORMAL }),
+  sigT: 0,
+  input: { left: false, right: false },
+  exit: null,
+  secret: false,
+  cutting: false,
+  caught: 0,
+  // lazily loaded modules / instances
+  font: null,
+  audio: null,
+  map: null,
+  characters: null,
+  corridorMod: null,
+  corridor: null,
+  notes: [],
+  notesEnabled: false,
+};
+
+/* ------------------------------------------------------------------ */
+/* DOM refs                                                            */
+/* ------------------------------------------------------------------ */
+
+const el = {
+  stage: $('stage'),
+  wrap: $('stage-wrap'),
+  loaderFill: $('loader-fill'),
+  loaderBar: $('loader-bar'),
+  loaderLabel: $('loader-label'),
+  toast: $('stage-toast'),
+  live: $('live'),
+  title: $('title'),
+  path: $('path'),
+  explain: $('explain'),
+  suggest: $('suggest'),
+  findWay: $('find-way'),
+  easyOut: $('easy-out'),
+  goHome: $('go-home'),
+  secretItem: $('secret-item'),
+  secretLink: $('secret-link'),
+  panels: { map: $('panel-map'), junction: $('panel-junction'), corridor: $('panel-corridor'), cut: $('panel-cut') },
+  exits: $('menu-exits'),
+  meter: $('meter'),
+  meterLetters: $('meter-letters'),
+  meterPulses: $('meter-pulses'),
+  hudPath: $('hud-path'),
+  state: $('state'),
+  stateText: $('state-text'),
+  progress: $('progress-text'),
+  skip: $('skip-offer'),
+  slow: $('slow-signal'),
+  padBack: $('pad-back'),
+  padWalk: $('pad-walk'),
+  padKey: $('pad-key'),
+  sound: $('sound-btn'),
+  lang: $('lang-btn'),
+  offline: $('offline-chip'),
+  notesForm: $('notes-form'),
+  noteA: $('note-a'),
+  noteB: $('note-b'),
+  notePreview: $('note-preview'),
+  notesList: $('notes-list'),
+  notesCount: $('notes-count'),
+  notesStatus: $('notes-status'),
+};
+const g = el.stage.getContext('2d');
+
+/* ------------------------------------------------------------------ */
+/* text, language, exits                                               */
+/* ------------------------------------------------------------------ */
+
+function exitAnchor(exit) {
+  const a = document.createElement('a');
+  a.href = exit.href;
+  a.textContent = exit.label;
+  a.title = exit.path;
+  return a;
+}
+
+function applyText() {
+  root.lang = getLang();
+  for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+
+  const code = el.path;
+  code.textContent = signal.path.length > 42 ? signal.path.slice(0, 20) + '…' + signal.path.slice(-20) : signal.path;
+  renderTemplate(el.title, 'pageNotFound', { path: code });
+  el.explain.textContent = navigator.onLine === false ? t('offlineExplain') : t('explain');
+
+  if (altExit) {
+    renderTemplate(el.suggest, 'didYouMean', { label: exitAnchor(altExit) });
+    el.suggest.hidden = false;
+  }
+
+  const lang = LANGS.find((l) => l.code === getLang()) || LANGS[0];
+  el.lang.textContent = lang.label;
+  el.lang.setAttribute('aria-label', tx('languageIs', { name: lang.name }));
+  el.sound.setAttribute('aria-label', S.audio && S.audio.enabled ? t('soundOn') : t('soundOff'));
+  el.loaderBar.setAttribute('aria-label', t('loadingLabel'));
+  el.padBack.setAttribute('aria-label', tx('stepBack'));
+  el.padWalk.setAttribute('aria-label', tx('walk'));
+  el.padKey.setAttribute('aria-label', tx('key'));
+  el.stage.setAttribute('aria-label', S.scene === 'corridor' ? t('corridorLabel') : t('mapLabel'));
+  if (S.failed) el.loaderLabel.textContent = tx('offAir');
+
+  buildExitMenu();
+  if (S.exit) el.skip.textContent = t('skipOffer', { label: S.exit.label });
+  buildNoteSelects();
+  renderNotes();
+  document.title = `404 · ${signal.path} — ${t('pageNotFound', { path: '' }).replace(/[:：]\s*$/, '').trim()}`;
+}
+
+function exitList() {
+  const list = [HOME_EXIT];
+  if (altExit) list.push({ id: 'alt', label: altExit.label, path: altExit.path, href: altExit.href });
+  if (S.secret) list.push({ id: 'secret', label: SECRET.label, path: SECRET.path, href: SECRET.href });
+  return list;
+}
+
+function buildExitMenu() {
+  el.exits.textContent = '';
+  for (const exit of exitList()) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'menu-item' + (exit.id === 'secret' ? ' menu-secret' : '');
+    b.dataset.exit = exit.id;
+    const name = document.createElement('span');
+    name.textContent = exit.id === 'home' ? t('exitHome') : exit.id === 'secret' ? t('followKnocking') : exit.label;
+    const path = document.createElement('span');
+    path.className = 'tag tag-path';
+    path.textContent = exit.path;
+    b.append(name, path);
+    b.addEventListener('click', () => enterCorridor(exit));
+    b.addEventListener('focus', () => S.map && S.map.setSelected(exit.id));
+    b.addEventListener('mouseenter', () => S.map && S.map.setSelected(exit.id));
+    li.append(b);
+    el.exits.append(li);
+  }
+}
+
+function syncMapExits() {
+  if (!S.map) return;
+  S.map.setExits({
+    home: { label: HOME.path },
+    alt: altExit ? { label: altExit.path } : null,
+    secret: S.secret ? { label: SECRET.path } : null,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* announcements                                                       */
+/* ------------------------------------------------------------------ */
+
+let toastTimer = 0;
+const lastSaid = new Map();
+
+function say(text, { danger = false, toast = true, key = text } = {}) {
+  const now = performance.now();
+  if (lastSaid.has(key) && now - lastSaid.get(key) < 2500) return;
+  lastSaid.set(key, now);
+  el.live.textContent = '';
+  // re-set on the next tick so repeated messages are announced again
+  setTimeout(() => { el.live.textContent = text; }, 30);
+  if (!toast) return;
+  el.toast.textContent = text;
+  el.toast.classList.toggle('is-danger', danger);
+  el.toast.classList.add('is-on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('is-on'), 2600);
+}
+
+const DANGER = new Set(['creak', 'near', 'caught']);
+function announce(key, params) {
+  const p = { ...(params || {}) };
+  if (key === 'door' && !p.label && S.exit) p.label = S.exit.label;
+  say(t(key === 'loose' ? 'looseBoard' : key, p), { danger: DANGER.has(key), key });
+}
+
+/* ------------------------------------------------------------------ */
+/* scenes                                                              */
+/* ------------------------------------------------------------------ */
+
+function setScene(name) {
+  S.scene = name;
+  root.dataset.scene = name;
+  const panel = name === 'loading' ? 'map' : name;
+  for (const [k, p] of Object.entries(el.panels)) p.hidden = k !== panel;
+  el.meter.hidden = name !== 'corridor';
+  el.hudPath.textContent = name === 'corridor' ? signal.path : '';
+  el.stage.setAttribute('aria-label', name === 'corridor' ? t('corridorLabel') : t('mapLabel'));
+  if (name === 'corridor') {
+    el.stage.setAttribute('role', 'application');
+    el.stage.setAttribute('aria-describedby', 'hint');
+    el.stage.tabIndex = 0;
+  } else {
+    el.stage.setAttribute('role', 'img');
+    el.stage.removeAttribute('aria-describedby');
+    el.stage.removeAttribute('tabindex');
+  }
+  if (S.audio) S.audio.ambience(name === 'corridor' ? 'corridor' : name === 'cut' ? 'off' : 'map');
+  setStageAspect();
+}
+
+function setStageAspect() {
+  let w = 640, h = 300;
+  if (S.scene === 'corridor' && S.corridor) {
+    const portrait = innerWidth < 720 && innerHeight > innerWidth;
+    S.corridor.resize(portrait ? 4 / 3 : 16 / 9);
+    w = S.corridor.width; h = S.corridor.height;
+  } else if (S.map) {
+    w = S.map.width; h = S.map.height;
+  }
+  root.style.setProperty('--stage-aspect', `${w} / ${h}`);
+  root.style.setProperty('--stage-ratio', String(w / h));
+  sizeStage();
+}
+
+function sizeStage() {
+  const r = el.wrap.getBoundingClientRect();
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width * dpr));
+  const h = Math.max(1, Math.round(r.height * dpr));
+  if (el.stage.width !== w || el.stage.height !== h) {
+    el.stage.width = w;
+    el.stage.height = h;
+  }
+  g.imageSmoothingEnabled = false;
+}
+
+/* --- map → junction ------------------------------------------------ */
+
+async function findWay() {
+  if (S.cutting) return;
+  if (!S.ready) {
+    S.pendingFind = true;
+    el.findWay.setAttribute('aria-busy', 'true');
+    say(t('loadingTuning'), { toast: false });
+    return;
+  }
+  S.audio && S.audio.ui('select');
+  const exits = exitList();
+  if (exits.length === 1) return enterCorridor(HOME_EXIT); // no convincing match → walk home now
+  setScene('junction');
+  syncMapExits();
+  S.map.setSelected(exits[1].id);
+  const first = el.exits.querySelector(`[data-exit="${exits[1].id}"]`);
+  const zoom = S.map.zoomToJunction();
+  if (first) first.focus({ preventScroll: true });
+  await zoom;
+}
+
+async function backToMap() {
+  if (S.cutting) return;
+  S.audio && S.audio.ui('back');
+  clearInput();
+  const from = S.scene;
+  setScene('map');
+  if (from === 'junction' || from === 'corridor') {
+    if (from === 'corridor') { S.corridor = null; }
+    S.map.setSelected(null);
+    await S.map.zoomToMap();
+  }
+  el.findWay.focus({ preventScroll: true });
+}
+
+/* --- corridor ------------------------------------------------------- */
+
+let cbuf = null;
+
+function enterCorridor(exit) {
+  if (S.cutting || !S.ready) return;
+  S.audio && S.audio.ui('select');
+  S.exit = exit;
+  S.caught = 0;
+  el.skip.hidden = true;
+  el.skip.href = exit.href;
+  el.skip.textContent = t('skipOffer', { label: exit.label });
+  S.corridor = S.corridorMod.createCorridor({
+    signal,
+    timeline: S.timeline,
+    timelineRef: () => S.timeline,
+    exit: { label: exit.id === 'home' ? HOME.label : exit.label, path: exit.path, href: exit.href },
+    seed: signal.seed,
+    reducedMotion: S.reduced,
+    characters: S.characters,
+    audio: S.audio,
+    notes: wallNotes(),
+    announce,
+    onExit: () => leaveTo(exit.href),
+    onCaught: (count) => {
+      S.caught = typeof count === 'number' ? count : S.caught + 1;
+      if (S.caught >= 2) el.skip.hidden = false;
+    },
+  });
+  buildMeter();
+  setScene('corridor');
+  el.stage.focus({ preventScroll: true });
+  say(t('hintWalk'), { toast: true, key: 'hint' });
+}
+
+function leaveTo(href) {
+  S.cutting = true;
+  clearInput();
+  location.assign(href);
+}
+
+/* --- quick exit: the breaker trips ---------------------------------- */
+
+async function quickExit(e) {
+  if (e && (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return; // new tab etc.
+  const href = HOME.href;
+  if (S.reduced) return; // let the link navigate immediately
+  if (e) e.preventDefault();
+  if (S.cutting) return;
+  S.cutting = true;
+  clearInput();
+  const go = () => location.assign(href);
+  const fallback = setTimeout(go, 3200);
+  if (S.audio) S.audio.breaker();
+  if (S.scene === 'corridor') { S.corridor = null; }
+  setScene('cut');
+  say(t('signalCut'), { toast: false });
+  if (S.ready && S.map) {
+    await S.map.tripBreaker();
+  } else {
+    root.classList.add('is-cut');
+    await sleep(1100);
+  }
+  await sleep(450);
+  clearTimeout(fallback);
+  go();
+}
+
+// Restored from the back/forward cache after leaving → reset to a calm map.
+addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  S.cutting = false;
+  root.classList.remove('is-cut');
+  if (S.ready) {
+    S.map = S.mapMod.createStationMap({ seed: signal.seed, reducedMotion: S.reduced });
+    syncMapExits();
+    setScene('map');
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* HUD: Morse meter + state                                            */
+/* ------------------------------------------------------------------ */
+
+const hud = { letter: -1, pulse: NaN, state: '', progressAt: 0 };
+
+function buildMeter() {
+  el.meterLetters.textContent = '';
+  signal.letters.forEach((L, i) => {
+    const s = document.createElement('span');
+    s.className = 'meter-letter' + (L.source === 'below' ? ' is-below' : '');
+    s.textContent = L.ch;
+    s.title = L.source === 'below' ? `${L.code} · ${t('fromBelow')}` : L.code;
+    s.dataset.i = String(i);
+    el.meterLetters.append(s);
+  });
+  hud.letter = -1;
+  hud.pulse = NaN;
+}
+
+function updateHud(sample) {
+  const li = sample.letterIndex;
+  if (li !== hud.letter) {
+    hud.letter = li;
+    for (const s of el.meterLetters.children) s.classList.toggle('is-current', Number(s.dataset.i) === li);
+    const L = signal.letters[li];
+    el.meterPulses.textContent = '';
+    el.meterPulses.classList.toggle('is-below', !!L && L.source === 'below');
+    if (L) for (const ch of L.code) {
+      const p = document.createElement('span');
+      p.className = 'pulse' + (ch === '-' ? ' is-dash' : '');
+      el.meterPulses.append(p);
+    }
+    hud.pulse = NaN;
+  }
+  const pulseKey = sample.pulseIndex * 4 + (sample.gap === 'intra' ? 1 : sample.gap === 'none' ? 0 : 2);
+  if (pulseKey !== hud.pulse) {
+    hud.pulse = pulseKey;
+    // Lit = sounding now; done = already sent in this letter (only while the letter is in progress).
+    const done = sample.gap === 'letter' || sample.gap === 'word' ? 0 : donePulses(sample);
+    const kids = el.meterPulses.children;
+    for (let i = 0; i < kids.length; i++) {
+      kids[i].classList.toggle('is-on', i === sample.pulseIndex);
+      kids[i].classList.toggle('is-done', i !== sample.pulseIndex && i < done);
+    }
+  }
+  const state = sample.masked ? (sample.source === 'below' ? 'knock' : 'crackle') : 'quiet';
+  if (state !== hud.state) {
+    hud.state = state;
+    el.stateText.textContent = t(state === 'knock' ? 'stateKnock' : state === 'crackle' ? 'stateCrackle' : 'stateQuiet');
+    el.state.classList.toggle('is-safe', state !== 'quiet');
+    el.state.classList.toggle('is-quiet', state === 'quiet');
+  }
+  const now = performance.now();
+  if (S.corridor && now - hud.progressAt > 250) {
+    hud.progressAt = now;
+    const h = S.corridor.getHud ? S.corridor.getHud() : null;
+    if (h) el.progress.textContent = t('progress', { pct: Math.round((h.progress || 0) * 100) });
+  }
+}
+
+/** Number of finished pulses in the current letter (from the timeline). */
+function donePulses(sample) {
+  const spans = S.timeline.pulses;
+  let n = 0;
+  for (const p of spans) if (p.letterIndex === sample.letterIndex && p.t1 <= sample.t) n++;
+  return n;
+}
+
+/* ------------------------------------------------------------------ */
+/* main loop                                                           */
+/* ------------------------------------------------------------------ */
+
+let mapBuf = null;
+let last = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
+  last = now;
+  if (!S.ready) return;
+
+  const prev = S.sigT;
+  S.sigT += dt;
+  const sample = S.timeline.sample(S.sigT);
+  if (S.audio && S.audio.enabled) {
+    for (const ev of S.timeline.edges(prev, S.sigT)) {
+      if (ev.pulse.source === 'below') { if (ev.type === 'on') S.audio.knock(ev.pulse.kind); }
+      else S.audio.transmit(ev.type === 'on', 'radio');
+    }
+  }
+  tickKey(now);
+
+  if (S.scene === 'corridor' && S.corridor) {
+    S.corridor.update(dt, sample, S.input);
+    if (!cbuf || cbuf.c.width !== S.corridor.width || cbuf.c.height !== S.corridor.height) {
+      cbuf = makeCanvas(S.corridor.width, S.corridor.height);
+    }
+    S.corridor.render(cbuf.g);
+    present(cbuf.c);
+    updateHud(sample);
+  } else if (S.map) {
+    S.map.update(dt, sample);
+    S.map.render(mapBuf.g);
+    present(mapBuf.c);
+  }
+}
+
+function present(src) {
+  g.imageSmoothingEnabled = false;
+  g.drawImage(src, 0, 0, src.width, src.height, 0, 0, el.stage.width, el.stage.height);
+}
+
+/* ------------------------------------------------------------------ */
+/* loading phase                                                       */
+/* ------------------------------------------------------------------ */
+
+function progress(p) {
+  const pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+  el.loaderFill.style.width = pct + '%';
+  el.loaderBar.setAttribute('aria-valuenow', String(pct));
+}
+
+async function load() {
+  progress(0.1);
+  try {
+    S.font = await import('./font.js');
+    progress(0.2);
+    if (document.fonts && document.fonts.load) {
+      await Promise.race([document.fonts.load('20px Signal404'), sleep(1500)]).catch(() => {});
+    }
+    progress(0.28);
+    const audioMod = await import('./audio.js');
+    S.audio = audioMod.createAudio();
+    progress(0.34);
+    S.mapMod = await import('./map.js');
+    progress(0.46);
+    await nextFrame();
+    S.map = S.mapMod.createStationMap({ seed: signal.seed, reducedMotion: S.reduced });
+    mapBuf = makeCanvas(S.map.width, S.map.height);
+    syncMapExits();
+    progress(0.62);
+    await nextFrame();
+    const charMod = await import('./characters.js');
+    progress(0.7);
+    await nextFrame();
+    S.characters = charMod.createCharacters();
+    progress(0.88);
+    await nextFrame();
+    S.corridorMod = await import('./corridor.js');
+    progress(1);
+    await sleep(S.reduced ? 0 : 220);
+  } catch (err) {
+    // Never strand the visitor: the explanation and links already work.
+    S.failed = true;
+    el.loaderLabel.textContent = tx('offAir');
+    el.findWay.closest('li').hidden = true;
+    return;
+  }
+
+  S.ready = true;
+  root.classList.add('is-ready');
+  if (S.scene === 'loading') setScene('map');
+  else setStageAspect();
+  const intro = S.map.intro();
+  if (S.pendingFind && !S.cutting) {
+    S.pendingFind = false;
+    el.findWay.removeAttribute('aria-busy');
+    await intro;
+    findWay();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* input                                                               */
+/* ------------------------------------------------------------------ */
+
+function clearInput() {
+  S.input.left = false;
+  S.input.right = false;
+  el.padBack.classList.remove('is-held');
+  el.padWalk.classList.remove('is-held');
+}
+
+function menuItems() {
+  const panel = el.panels[S.scene === 'loading' ? 'map' : S.scene];
+  if (!panel) return [];
+  return [...panel.querySelectorAll('.menu .menu-item')].filter((n) => n.offsetParent !== null);
+}
+
+function moveMenu(dir) {
+  const items = menuItems();
+  if (!items.length) return;
+  let i = items.indexOf(document.activeElement);
+  i = i < 0 ? (dir > 0 ? 0 : items.length - 1) : (i + dir + items.length) % items.length;
+  items[i].focus();
+  for (const it of items) it.classList.toggle('is-active', it === items[i]);
+  S.audio && S.audio.ui('move');
+}
+
+const WALK_RIGHT = new Set(['ArrowRight', 'd', 'D']);
+const WALK_LEFT = new Set(['ArrowLeft', 'a', 'A']);
+
+addEventListener('keydown', (e) => {
+  const target = e.target;
+  if (e.key === 'Escape') {
+    if (S.scene === 'junction' || S.scene === 'corridor') { e.preventDefault(); backToMap(); }
+    return;
+  }
+  if (isTyping(target)) return;
+
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) typed(e.key);
+
+  if (S.scene === 'corridor') {
+    if (WALK_RIGHT.has(e.key)) { S.input.right = true; el.padWalk.classList.add('is-held'); e.preventDefault(); }
+    else if (WALK_LEFT.has(e.key)) { S.input.left = true; el.padBack.classList.add('is-held'); e.preventDefault(); }
+  } else if (S.scene === 'map' || S.scene === 'loading' || S.scene === 'junction') {
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveMenu(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveMenu(-1); }
+  }
+
+  if (e.key === ' ' && !isInteractive(target) && !e.repeat) {
+    e.preventDefault();
+    keyDown();
+  }
+});
+
+addEventListener('keyup', (e) => {
+  if (WALK_RIGHT.has(e.key)) { S.input.right = false; el.padWalk.classList.remove('is-held'); }
+  if (WALK_LEFT.has(e.key)) { S.input.left = false; el.padBack.classList.remove('is-held'); }
+  if (e.key === ' ') keyUp();
+});
+addEventListener('blur', () => { clearInput(); keyUp(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearInput(); keyUp(); if (S.audio) S.audio.transmit(false, 'radio'); }
+});
+
+function holdButton(btn, on, off) {
+  const down = (e) => { e.preventDefault(); btn.classList.add('is-held'); try { btn.setPointerCapture(e.pointerId); } catch { /* noop */ } on(); };
+  const up = () => { btn.classList.remove('is-held'); off(); };
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+  btn.addEventListener('lostpointercapture', up);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); e.stopPropagation(); btn.classList.add('is-held'); on(); } });
+  btn.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); up(); } });
+  btn.addEventListener('blur', up);
+}
+holdButton(el.padWalk, () => { S.input.right = true; }, () => { S.input.right = false; });
+holdButton(el.padBack, () => { S.input.left = true; }, () => { S.input.left = false; });
+holdButton(el.padKey, () => keyDown(), () => keyUp());
+
+// Clicking a door on the junction close-up picks it.
+el.stage.addEventListener('click', (e) => {
+  if (S.scene !== 'junction' || !S.map || !S.map.hitTest) return;
+  const r = el.stage.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * S.map.width;
+  const y = ((e.clientY - r.top) / r.height) * S.map.height;
+  const id = S.map.hitTest(x, y);
+  const exit = id && exitList().find((x2) => x2.id === id);
+  if (exit) enterCorridor(exit);
+});
+
+for (const item of document.querySelectorAll('#menu-map .menu-item')) {
+  item.addEventListener('mouseenter', () => { for (const it of menuItems()) it.classList.toggle('is-active', it === item); });
+}
+
+el.findWay.addEventListener('click', findWay);
+el.easyOut.addEventListener('click', quickExit);
+$('back-map-1').addEventListener('click', backToMap);
+$('back-map-2').addEventListener('click', backToMap);
+
+el.slow.addEventListener('change', () => {
+  S.slow = el.slow.checked;
+  const old = S.timeline;
+  S.timeline = createTimeline(signal.letters, { unit: S.slow ? UNIT_SLOW : UNIT_NORMAL, tail: S.slow ? 0.22 : 0.16 });
+  S.sigT = (S.sigT % old.duration) * (S.timeline.duration / old.duration);
+  if (S.audio) S.audio.transmit(false, 'radio');
+  if (S.corridor && S.corridor.setTimeline) S.corridor.setTimeline(S.timeline);
+  buildMeter();
+});
+
+/* ------------------------------------------------------------------ */
+/* sound + language                                                    */
+/* ------------------------------------------------------------------ */
+
+el.sound.addEventListener('click', async () => {
+  if (!S.audio) {
+    try { S.audio = (await import('./audio.js')).createAudio(); } catch { return; }
+  }
+  const on = !S.audio.enabled;
+  await S.audio.setEnabled(on);
+  el.sound.setAttribute('aria-pressed', String(S.audio.enabled));
+  el.sound.setAttribute('aria-label', S.audio.enabled ? t('soundOn') : t('soundOff'));
+  if (S.audio.enabled) S.audio.ambience(S.scene === 'corridor' ? 'corridor' : 'map');
+});
+
+el.lang.addEventListener('click', () => {
+  const i = LANGS.findIndex((l) => l.code === getLang());
+  setLang(LANGS[(i + 1) % LANGS.length].code);
+  applyText();
+  if (S.scene === 'corridor') buildMeter();
+});
+
+/* ------------------------------------------------------------------ */
+/* the secret: SOS (typed, or tapped on the telegraph key)             */
+/* ------------------------------------------------------------------ */
+
+let typedBuf = '';
+function typed(ch) {
+  typedBuf = (typedBuf + ch.toLowerCase()).slice(-6);
+  if (typedBuf.endsWith('sos')) { typedBuf = ''; unlockSecret(); }
+}
+
+const key = { down: false, t0: 0, code: '', lastUp: 0, letters: '' };
+function keyDown() {
+  if (key.down) return;
+  key.down = true;
+  key.t0 = performance.now();
+  if (S.audio) S.audio.key(true);
+  el.padKey.classList.add('is-held');
+}
+function keyUp() {
+  if (!key.down) return;
+  key.down = false;
+  const held = (performance.now() - key.t0) / 1000;
+  key.code += held < 0.25 ? '.' : '-';
+  key.lastUp = performance.now();
+  if (S.audio) S.audio.key(false);
+  el.padKey.classList.remove('is-held');
+  showKeyed();
+}
+function tickKey(now) {
+  if (key.down || !key.code) return;
+  const idle = (now - key.lastUp) / 1000;
+  if (idle > 0.7) {
+    const ch = decodeMorse(key.code);
+    key.code = '';
+    if (ch) {
+      key.letters = (key.letters + ch.toLowerCase()).slice(-6);
+      if (key.letters.endsWith('sos')) { key.letters = ''; unlockSecret(); return; }
+      showKeyed(ch);
+    }
+  }
+  if (idle > 3 && key.letters) key.letters = '';
+}
+function showKeyed(ch) {
+  const pretty = (key.letters.toUpperCase() + (ch ? '' : ' ' + key.code.replace(/\./g, '·').replace(/-/g, '−'))).trim();
+  if (!pretty) return;
+  el.toast.textContent = pretty;
+  el.toast.classList.remove('is-danger');
+  el.toast.classList.add('is-on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('is-on'), 1800);
+}
+
+function unlockSecret() {
+  if (S.cutting) return;
+  const first = !S.secret;
+  S.secret = true;
+  say(t('sosHeard'), { danger: true, key: 'sos' });
+  // The floor answers ··· −−− ··· (sound only when enabled).
+  if (S.audio && S.audio.enabled) {
+    const u = 150;
+    const pattern = ['dot', 'dot', 'dot', 'gap', 'dash', 'dash', 'dash', 'gap', 'dot', 'dot', 'dot'];
+    let at = 400;
+    for (const p of pattern) {
+      if (p === 'gap') { at += u * 3; continue; }
+      setTimeout(() => S.audio && S.audio.knock(p), at);
+      at += (p === 'dash' ? 3 : 1) * u + u;
+    }
+  }
+  if (S.corridor && S.corridor.secretAnswer) S.corridor.secretAnswer();
+  if (!first) return;
+  el.secretItem.hidden = false;
+  el.secretLink.href = SECRET.href;
+  syncMapExits();
+  buildExitMenu();
+  setTimeout(() => say(t('secretUnlocked', { path: SECRET.path }), { key: 'secret' }), 2600);
+}
+
+/* ------------------------------------------------------------------ */
+/* guestbook of the lost                                               */
+/* ------------------------------------------------------------------ */
+
+function buildNoteSelects() {
+  const lang = getLang();
+  const fill = (sel, parts, which) => {
+    const keep = sel.value;
+    sel.textContent = '';
+    parts.forEach((_, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = notePartLabel(which, i, lang);
+      sel.append(o);
+    });
+    if (keep) sel.value = keep;
+  };
+  fill(el.noteA, NOTE_PARTS.a, 'a');
+  fill(el.noteB, NOTE_PARTS.b, 'b');
+  updateNotePreview();
+}
+
+function updateNotePreview() {
+  el.notePreview.textContent = '“' + noteText(Number(el.noteA.value || 0), Number(el.noteB.value || 0), getLang()) + '”';
+}
+el.noteA.addEventListener('change', updateNotePreview);
+el.noteB.addEventListener('change', updateNotePreview);
+
+function localNotes() {
+  try { return JSON.parse(localStorage.getItem('404-notes') || '[]'); } catch { return []; }
+}
+
+function renderNotes() {
+  const list = S.notes.slice(0, 5);
+  el.notesList.textContent = '';
+  for (const n of list) {
+    const li = document.createElement('li');
+    li.textContent = noteText(n.a, n.b, getLang());
+    el.notesList.append(li);
+  }
+  el.notesCount.textContent = S.notes.length ? t('notesCount', { n: S.notesCount || S.notes.length }) : '';
+  if (S.corridor && S.corridor.setNotes) S.corridor.setNotes(wallNotes());
+}
+
+/** Notes chalked on the corridor wall: Latin-script text (the pixel font has no Devanagari). */
+function wallNotes() {
+  const lang = getLang() === 'es' ? 'es' : 'en';
+  return S.notes.slice(0, 4).map((n) => ({ text: noteText(n.a, n.b, lang) }));
+}
+
+async function loadNotes() {
+  S.notes = localNotes();
+  try {
+    const res = await fetch('/api/notes', { headers: { accept: 'application/json' } });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.enabled) {
+        S.notesEnabled = true;
+        S.notes = Array.isArray(data.notes) ? data.notes : [];
+        S.notesCount = data.count;
+      }
+    }
+  } catch { /* offline: local notes only */ }
+  renderNotes();
+}
+
+el.notesForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const a = Number(el.noteA.value), b = Number(el.noteB.value);
+  const note = { a, b, ts: Date.now() };
+  let saved = false;
+  if (S.notesEnabled) {
+    try {
+      const res = await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ a, b }) });
+      const data = res.ok ? await res.json() : null;
+      if (data && data.ok) saved = true;
+      else if (data && data.reason === 'slow') { el.notesStatus.textContent = tx('slow'); return; }
+    } catch { /* fall through to local */ }
+  }
+  if (!saved) {
+    const mine = [note, ...localNotes()].slice(0, 12);
+    try { localStorage.setItem('404-notes', JSON.stringify(mine)); } catch { /* private mode */ }
+  }
+  S.notes = [note, ...S.notes];
+  if (S.notesCount) S.notesCount += 1;
+  renderNotes();
+  el.notesStatus.textContent = saved ? t('noteSaved') : t('noteLocal');
+});
+
+/* ------------------------------------------------------------------ */
+/* online / offline, reduced motion, resize                            */
+/* ------------------------------------------------------------------ */
+
+function syncOnline() {
+  const off = navigator.onLine === false;
+  el.offline.hidden = !off;
+  el.explain.textContent = off ? t('offlineExplain') : t('explain');
+}
+addEventListener('online', syncOnline);
+addEventListener('offline', syncOnline);
+
+const rm = matchMedia('(prefers-reduced-motion: reduce)');
+const onRm = () => { S.reduced = rm.matches; };
+if (rm.addEventListener) rm.addEventListener('change', onRm); else if (rm.addListener) rm.addListener(onRm);
+
+if ('ResizeObserver' in window) new ResizeObserver(() => sizeStage()).observe(el.wrap);
+addEventListener('resize', () => { if (S.scene === 'corridor') setStageAspect(); else sizeStage(); });
+
+/* ------------------------------------------------------------------ */
+/* boot                                                                */
+/* ------------------------------------------------------------------ */
+
+setLang(detectLang());
+applyText();
+syncOnline();
+setScene('loading');
+el.findWay.classList.add('is-active');
+requestAnimationFrame(frame);
+load();
+
+const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
+idle(() => {
+  loadNotes();
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !local) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  }
+});
+
+// One note for the curious (not an error).
+console.log(
+  '%c STATION 404 · NIGHT LOG %c\nSomething under the floor knows Morse.\nIf you are lost, tell it:  ··· −−− ···',
+  'background:#f5a524;color:#0c0908;font-weight:bold;padding:2px 6px',
+  'color:#c9ad7b',
+);

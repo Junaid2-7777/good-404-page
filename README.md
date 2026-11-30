@@ -1,0 +1,83 @@
+# 404
+
+A haunted radio-beacon error page for the [haX.baby 404 Hackathon](https://hax.baby/hack404/problem) (Haunted world).
+
+**Live:** <https://good-404-page.vercel.app/wrok> · try any broken address, shallow or nested: [`/radio`](https://good-404-page.vercel.app/radio), [`/basement`](https://good-404-page.vercel.app/basement), [`/wo`](https://good-404-page.vercel.app/wo), [`/deep/lost/page`](https://good-404-page.vercel.app/deep/lost/page), [`/certifications`](https://good-404-page.vercel.app/certifications).
+
+> Station 404 is a navigation beacon. It keys every lost address as a Morse call sign so lost people can find their way home. Something under the floor listens for footsteps.
+
+## The story
+
+You typed `/wrok`. The station's evacuation map lights up, and its corridors spell **404**. The beacon is already transmitting your mistake as Morse: `W R O K` = `.-- .-. --- -.-`.
+
+1. **Find your way back.** The camera zooms into a junction. One door leads Home, the other leads to what you probably meant (`Work → /#projects`). Pick one.
+2. **Cross the floor.** In the corridor, a figure crouches under the boards with its ear pressed to the wood. **Walk while the transmitter crackles. Stop when it goes quiet.** Every Morse pulse masks your footsteps. Step in the silence and a board creaks, and it crawls toward the sound. A loose board only stays quiet under a *long* pulse.
+3. **Or take the easy way out.** The breaker trips, red current races through the map's wiring, the lamps die, and you're home.
+
+Your address *is* the level. The letters set the rhythm. Short paths get padded with letters **knocked from beneath the floor**, and the full path seeds the loose boards. Sharing a broken link shares the exact encounter.
+
+## Helpful first
+
+- The page returns a **real HTTP 404** for every missing path. Vercel serves `404.html` for both shallow and nested routes.
+- The explanation, the missing path and the **Home** link are plain HTML. They render before any script, and they also work with JavaScript off.
+- "Did you mean…?" matches the broken path against the portfolio's real routes, with typo tolerance (`/wrok → Work`, `/projetcs → Projects`), legacy URLs (`/certifications → Achievements`) and aliases (`/cv → Résumé`).
+- **Go home** stays visible in the top bar the whole time, in every scene, and works in a fresh tab with no history.
+- After two catches, the corridor offers to skip straight to your destination.
+
+## Side quests
+
+| Quest | How |
+| --- | --- |
+| Guestbook of the lost | Leave a templated note (no free text, so it stays kind). Later visitors see it chalked on the corridor wall. |
+| It knows the way back | Typo-tolerant route matching against the portfolio inventory ([`PORTFOLIO-ROUTES.md`](PORTFOLIO-ROUTES.md)). |
+| Sound, with a mute | Fully synthesized WebAudio: CW beacon tone and crackle, creaks, knocks, mains hum. Starts silent, and the mute toggle is always visible. |
+| Works offline | A network-first service worker. With no network, any address still gets the station, with a 404 status. |
+| A secret for the curious | Open the console, or read the notes on the bulletin board. |
+| Lost in three languages | English, हिन्दी, Español (toggle in the top bar). |
+
+## Accessibility & performance
+
+- Keyboard: `↑ ↓ Enter` for menus, `→/D` to walk, `←/A` to step back, `Esc` for the map, `Space` for the telegraph key. Touch: hold ▶.
+- Screen readers get real headings, links and buttons, plus a polite live region for game events. The canvas is labelled.
+- `prefers-reduced-motion`: no zooms, shakes or flicker, and the quick exit goes Home immediately.
+- **Slow signal** stretches the Morse timing. You can play with sound off by watching the meter, or with sound on by ear.
+- No frameworks, no build step, no third-party requests, no trackers. All art is drawn in code at low resolution and upscaled pixel-perfect.
+
+## Run it locally
+
+```sh
+node tools/serve.mjs          # http://localhost:4040/wrok  (missing paths → 404.html with status 404)
+node tools/check-404.mjs      # verifies 200/404 statuses and every asset
+node tools/check-404.mjs https://good-404-page.vercel.app
+node tools/test-routes.mjs && node tools/test-signal.mjs
+```
+
+## How the 404 routing works
+
+The project is a static Vercel deployment. Any path that doesn't match a file is answered with `/404.html` and status **404**, for top-level and nested paths alike. There are no rewrites and no SPA fallback. Every asset URL is root-relative (`/assets/404/…`), so `/a/b/c` loads them correctly. `vercel.json` only adds headers.
+
+## Project layout
+
+```
+404.html                 the error page (works before / without JS)
+assets/404/app.js        scene flow, Morse clock, HUD, input, secret, guestbook UI
+assets/404/signal.js     address → Morse call sign → pulse timeline (masking rules)
+assets/404/routes.js     portfolio routes + typo-tolerant "did you mean"
+assets/404/map.js        the 404-shaped station floor plan (pixel art, zoom, breaker)
+assets/404/corridor.js   side-view corridor: environment + stealth gameplay
+assets/404/characters.js the visitor and the listener (pixel sprites)
+assets/404/audio.js      synthesized sound
+assets/404/font.js       hand-made pixel font (canvas) + font/ (WOFF for the DOM)
+assets/404/i18n.js       English / हिन्दी / Español
+sw.js                    offline support
+api/notes.js             guestbook (Upstash Redis via Vercel Marketplace, optional)
+tools/                   dev server, checks, tests, font builder
+```
+
+## Credits & AI disclosure
+
+- Concept, direction and navigation design: Junaid. The concept was developed with OpenAI Codex, and the four concept images in `docs/` were made with OpenAI image generation.
+- Code, pixel art (drawn procedurally in code), font and sound were built with Anthropic's Claude (Claude Code), directed by Junaid.
+- No third-party assets, libraries or fonts.
+
+MIT licensed.
