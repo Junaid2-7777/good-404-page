@@ -12,6 +12,10 @@ You typed `/wrok`. The station's evacuation map lights up, and its corridors spe
 
 1. **Find your way back.** The camera zooms into a junction. One door leads Home, the other leads to what you probably meant (`Work → /#projects`). Pick one.
 2. **Cross the floor.** In the corridor, a figure crouches under the boards with its ear pressed to the wood. **Walk while the transmitter crackles. Stop when it goes quiet.** Every Morse pulse masks your footsteps. Step in the silence and a board creaks, and it crawls toward the sound. A loose board only stays quiet under a *long* pulse.
+   - **Rugs** are always quiet footing, places to wait out a long silence.
+   - **Rusty bolts** lie on the boards. Pick one up and throw it (`E`) to make a noise somewhere else and lure the listener away.
+   - **It gets aware.** Every creak makes it more alert. At full alert it *hunts*: it moves faster than you, hears you from further away, and a catch sends you all the way back to the first lamp. Stand still and it loses you.
+   - **The door is locked** by your own call sign: key its first letter on the telegraph (`Space`), or just type it. Get it wrong and the handle rattles.
 3. **Or take the easy way out.** The breaker trips, red current races through the map's wiring, the lamps die, and you're home.
 
 Your address *is* the level. The letters set the rhythm. Short paths get padded with letters **knocked from beneath the floor**, and the full path seeds the loose boards. Sharing a broken link shares the exact encounter. Sparse call signs (all dots, like `/hes`) get a slightly tighter tempo so every address stays fair.
@@ -25,7 +29,7 @@ Your address *is* the level. The letters set the rhythm. Short paths get padded 
 - "Did you mean…?" matches the broken path against the portfolio's real routes, with typo tolerance (`/wrok → Work`, `/projetcs → Projects`), legacy URLs (`/certifications → Achievements`) and aliases (`/cv → Résumé`).
 - **Go home** stays visible in the top bar the whole time, in every scene, and works in a fresh tab with no history.
 - After two catches, or 40 seconds, the corridor offers to skip straight to your destination.
-- Walking without listening never pays: hold → the whole way and the listener starts hunting you instead of the last creak.
+- Walking without listening never pays: holding → the whole way never reaches the door (play-tested with a bot on six addresses), while a careful player crosses in about 30–45 s. After a second catch the page suggests **Slow signal**.
 
 ## Side quests
 
