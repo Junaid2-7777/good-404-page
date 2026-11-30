@@ -327,7 +327,8 @@ html[data-scene='corridor'] .foot, html[data-scene='cut'] .foot { visibility: hi
   background: var(--void); color: var(--bone); font-size: var(--fs-xs);
 }
 .notes-preview { margin: 16px 0 4px; font-size: var(--fs-s); line-height: 1.3; color: var(--bone); }
-.notes-send { font-size: var(--fs-s); padding-left: 36px; }
+.notes-send { font-size: var(--fs-s); padding-left: 36px; color: var(--amber3); }
+.notes-send::before { opacity: 1; }
 .notes-send::before { left: 6px; }
 .notes-status { min-height: 1.6em; margin: 8px 0 0; font-size: var(--fs-xs); color: var(--tan); }
 .notes-credit { margin: 16px 0 0; font-size: var(--fs-xs); color: var(--umber3); }
