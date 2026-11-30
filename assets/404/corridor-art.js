@@ -1011,8 +1011,9 @@ function wrap(text, maxChars) {
 }
 
 /** Render guestbook notes as scratchy chalk onto a transparent world-wide layer. */
-export function paintChalk(notes) {
+export function paintChalk(notes, marks = []) {
   const { c, g } = makeCanvas(WORLD_W, 140);
+  paintMarks(g, marks);
   const list = (notes || []).slice(0, CHALK_SLOTS.length);
   list.forEach((n, idx) => {
     const [sx, sy] = CHALK_SLOTS[idx];
@@ -1039,6 +1040,32 @@ export function paintChalk(notes) {
     for (let x = sx + 2; x < sx + 4 + uw; x += 1) if (R() < 0.55) px(g, x, uy + (x % 7 === 0 ? 1 : 0), C.pale3);
   });
   return c;
+}
+
+/**
+ * Returning visitors find the wall remembers them: a chalk cross and "YOU" where
+ * the listener caught them on an earlier visit to the same address.
+ */
+function paintMarks(g, marks) {
+  (marks || []).slice(-6).forEach((m, i) => {
+    const x = Math.round(Math.max(24, Math.min(WORLD_W - 40, m)));
+    const y = 96 + (i % 2) * 6;
+    const R = rng(0x7e11 + i * 131 + x);
+    const chalk = () => (R() < 0.3 ? C.pale3 : C.bone);
+    for (let k = -4; k <= 4; k++) {
+      if (R() < 0.85) px(g, x + k, y + k, chalk());
+      if (R() < 0.85) px(g, x + k, y - k, chalk());
+    }
+    const tmp = makeCanvas(24, LINE_H + 2);
+    drawText(tmp.g, 'YOU', 1, 1, { color: C.bone });
+    const img = tmp.g.getImageData(0, 0, 24, LINE_H + 2);
+    for (let p = 0; p < img.data.length; p += 4) {
+      if (!img.data[p + 3]) continue;
+      if (R() < 0.25) img.data[p + 3] = 0;
+    }
+    tmp.g.putImageData(img, 0, 0);
+    g.drawImage(tmp.c, x - 9, y + 7);
+  });
 }
 
 /* ------------------------------------------------------------------ */

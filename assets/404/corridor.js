@@ -96,7 +96,8 @@ export function createCorridor(opts = {}) {
   const looseIdx = pickLooseBoards(seed);
   const looseSet = new Set(looseIdx);
   const art = buildCorridorArt({ exit, loose: looseIdx });
-  let chalk = paintChalk(opts.notes || []);
+  const marks = Array.isArray(opts.marks) ? opts.marks : [];
+  let chalk = paintChalk(opts.notes || [], marks);
 
   let width = 480;
   // the app may hand us the timeline directly, as a ref object or as a getter
@@ -206,7 +207,7 @@ export function createCorridor(opts = {}) {
     sfx('caught');
     sfx('crawl', 0); L.crawlSent = 0;
     if (!reduced()) shake = 0.35;
-    onCaught(caughtCount);
+    onCaught(caughtCount, x);
     announce('caught', { count: caughtCount });
   }
 
@@ -652,7 +653,7 @@ export function createCorridor(opts = {}) {
     };
   }
 
-  function setNotes(list) { chalk = paintChalk(list || []); }
+  function setNotes(list) { chalk = paintChalk(list || [], marks); }
 
   /** The app swaps timelines (e.g. "Slow signal"); samples keep coming through update(). */
   function setTimeline(tl) { timeline = tl || null; }

@@ -64,9 +64,9 @@ const root = document.documentElement;
 
 // UI strings that are not part of the shared i18n table.
 const EXTRA = {
-  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.' },
-  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।' },
-  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.' },
+  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.' },
+  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।' },
+  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.' },
 };
 const tx = (key, params) => {
   const table = EXTRA[getLang()] || EXTRA.en;
@@ -142,6 +142,7 @@ const el = {
   path: $('path'),
   explain: $('explain'),
   suggest: $('suggest'),
+  remember: $('remember'),
   findWay: $('find-way'),
   easyOut: $('easy-out'),
   goHome: $('go-home'),
@@ -198,6 +199,10 @@ function applyText() {
   if (altExit) {
     renderTemplate(el.suggest, 'didYouMean', { label: exitAnchor(altExit) });
     el.suggest.hidden = false;
+  }
+  if (S.visits >= 2) {
+    el.remember.textContent = tx('remembers', { n: S.visits });
+    el.remember.hidden = false;
   }
 
   const lang = LANGS.find((l) => l.code === getLang()) || LANGS[0];
@@ -374,6 +379,7 @@ async function backToMap() {
   S.audio && S.audio.ui('back');
   clearInput();
   const from = S.scene;
+  if (from === 'corridor') staticFlash();
   setScene('map');
   if (from === 'junction' || from === 'corridor') {
     if (from === 'corridor') { S.corridor = null; }
@@ -407,12 +413,15 @@ function enterCorridor(exit) {
     notes: wallNotes(),
     announce,
     onExit: () => leaveTo(exit.href),
-    onCaught: (count) => {
+    marks: loadMarks(),
+    onCaught: (count, x) => {
       S.caught = typeof count === 'number' ? count : S.caught + 1;
       if (S.caught >= 2) el.skip.hidden = false;
+      if (typeof x === 'number') saveMark(x);
     },
   });
   buildMeter();
+  staticFlash();
   setScene('corridor');
   el.stage.focus({ preventScroll: true });
   checkpoints = 0;
@@ -420,6 +429,32 @@ function enterCorridor(exit) {
   // Never make anyone earn their exit: after 40 s the shortcut appears anyway.
   clearTimeout(S.skipTimer);
   S.skipTimer = setTimeout(() => { if (S.scene === 'corridor') el.skip.hidden = false; }, 40000);
+}
+
+/* The station remembers: where you were caught at this address, and how often you came. */
+const MARKS_KEY = `404-marks-${signal.seed}`;
+function loadMarks() {
+  try { return JSON.parse(localStorage.getItem(MARKS_KEY) || '[]').filter((n) => typeof n === 'number'); } catch { return []; }
+}
+function saveMark(x) {
+  try { localStorage.setItem(MARKS_KEY, JSON.stringify([...loadMarks(), Math.round(x)].slice(-6))); } catch { /* private mode */ }
+}
+function countVisit() {
+  try {
+    const n = Number(localStorage.getItem('404-visits') || 0) + 1;
+    localStorage.setItem('404-visits', String(n));
+    return n;
+  } catch { return 1; }
+}
+
+/** A burst of static between scenes (skipped with reduced motion). */
+function staticFlash() {
+  if (S.reduced) return;
+  el.wrap.classList.remove('is-static');
+  void el.wrap.offsetWidth; // restart the animation
+  el.wrap.classList.add('is-static');
+  clearTimeout(S.staticTimer);
+  S.staticTimer = setTimeout(() => el.wrap.classList.remove('is-static'), 450);
 }
 
 function leaveTo(href) {
@@ -966,6 +1001,7 @@ addEventListener('resize', () => { if (S.scene === 'corridor') setStageAspect();
 /* boot                                                                */
 /* ------------------------------------------------------------------ */
 
+S.visits = countVisit();
 setLang(detectLang());
 applyText();
 syncOnline();
