@@ -323,7 +323,7 @@ function announce(key, params) {
   const p = { ...(params || {}) };
   if (key === 'door' && !p.label && S.exit) p.label = exitName(S.exit);
   if (p.code) p.code = prettyCode(p.code);
-  const text = key === 'caught' && p.hunted ? tx('caughtHunted') : APP_EVENTS.has(key) ? tx(key, p) : t(key === 'loose' ? 'looseBoard' : key, p);
+  const text = APP_EVENTS.has(key) ? tx(key, p) : t(key === 'loose' ? 'looseBoard' : key, p);
   say(text, { danger: DANGER.has(key), key });
 }
 

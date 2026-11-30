@@ -14,7 +14,7 @@ You typed `/wrok`. The station's evacuation map lights up, and its corridors spe
 2. **Cross the floor.** In the corridor, a figure crouches under the boards with its ear pressed to the wood. **Walk while the transmitter crackles. Stop when it goes quiet.** Every Morse pulse masks your footsteps. Step in the silence and a board creaks, and it crawls toward the sound. A loose board only stays quiet under a *long* pulse.
    - **Rugs** are always quiet footing, places to wait out a long silence.
    - **Rusty bolts** lie on the boards. Pick one up and throw it (`E`) to make a noise somewhere else and lure the listener away.
-   - **It gets aware.** Every creak makes it more alert. At full alert it *hunts*: it moves faster than you, hears you from further away, and a catch sends you all the way back to the first lamp. Stand still and it loses you.
+   - **It gets aware.** Every creak makes it more alert. At full alert it *hunts*: it moves faster than you and hears you from further away. A catch wakes you at the last lamp you reached (there are three), and it stays wary of you afterwards. Stand still and it loses you.
    - **The door is locked** by your own call sign: key its first letter on the telegraph (`Space`), or just type it. Get it wrong and the handle rattles.
 3. **Or take the easy way out.** The breaker trips, red current races through the map's wiring, the lamps die, and you're home.
 
