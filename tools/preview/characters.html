@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 · characters harness</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #050405; color: #f1e6d6; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+  header, .controls { padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; margin: 6px 12px; }
+  .cap { padding: 0 12px; color: #a88a5c; }
+  input[type=range] { width: 160px; }
+</style>
+</head>
+<body>
+<header><strong>characters.js</strong> <span class="cap" id="info"></span></header>
+<div class="controls">
+  <label><input type="checkbox" id="play" checked> animate</label>
+  <label>phase <input type="range" id="phase" min="0" max="1" step="0.001" value="0"> <span id="phaseV">0.000</span></label>
+  <label><input type="checkbox" id="flip"> flip facing</label>
+  <label>alert <input type="range" id="alert" min="0" max="1" step="0.01" value="0.6"></label>
+  <label>zoom <select id="zoom"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+  <label>speed <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option></select></label>
+</div>
+<div class="cap">corridor mock 480×270 — top: idle · walk · hold · flinch · exit · drawHand · bottom: selected listener pose</div>
+<div class="controls">
+  <label>listener <select id="lpose">
+    <option>listen</option><option>crawl</option><option>lunge</option><option>knock</option><option>reach</option><option>retreat</option>
+  </select></label>
+  <span class="cap" id="headx"></span>
+</div>
+<canvas id="scene" width="480" height="270"></canvas>
+<div class="cap">listener gallery — listen · crawl · lunge / knock · reach · retreat (each strip: boards, 70px crawlspace, ground)</div>
+<canvas id="gallery" width="480" height="300"></canvas>
+<div class="cap">sprite sheet (static, every baked player frame + hand): walk · hold · idle+flinch · exit+hand</div>
+<canvas id="sheet" width="480" height="360"></canvas>
+<div class="cap">listener sheet: crawl · lunge · retreat · listen · knock · reach</div>
+<canvas id="lsheet" width="960" height="480"></canvas>
+<!-- loupe: magnified view of any canvas region (window.loupe('sheet', x, y, w, h, zoom)) -->
+<canvas id="loupe" style="position:fixed;left:0;top:0;margin:0;display:none;z-index:9;outline:2px solid #f5a524"></canvas>
+
+<script type="module">
+import { C } from '/assets/404/palette.js';
+import { ditherGradientV, ditherRect, rect } from '/assets/404/pixel.js';
+import { createCharacters } from '/assets/404/characters.js';
+
+const t0 = performance.now();
+const ch = createCharacters();
+const bakeMs = performance.now() - t0;
+document.getElementById('info').textContent = `baked in ${bakeMs.toFixed(0)} ms · PLAYER_H ${ch.PLAYER_H}`;
+
+const FLOOR = 178, UNDER = 186, GROUND = 256;
+const scene = document.getElementById('scene'), sg = scene.getContext('2d');
+const gal = document.getElementById('gallery'), gg = gal.getContext('2d');
+const $ = (id) => document.getElementById(id);
+
+function setZoom() {
+  const z = +$('zoom').value;
+  scene.style.width = 480 * z + 'px'; scene.style.height = 270 * z + 'px';
+  gal.style.width = 480 * z + 'px'; gal.style.height = 300 * z + 'px';
+}
+$('zoom').onchange = setZoom; setZoom();
+
+/** Mock corridor slice: wall, wainscot, boards, crawlspace, ground. */
+function corridor(g, x, w, top, floorY, underY, groundY, bottom) {
+  ditherGradientV(g, x, top, w, floorY - top - 40, [C.olive1, C.olive2, C.olive3]);
+  ditherRect(g, x, floorY - 40, w, 40, C.umber1, C.umber2, 0.3);
+  rect(g, x, floorY - 41, w, 1, C.umber3);
+  // boards (24px wide) with seams
+  rect(g, x, floorY, w, underY - floorY, C.umber3);
+  rect(g, x, floorY, w, 1, C.tan);
+  rect(g, x, underY - 1, w, 1, C.umber1);
+  for (let bx = x; bx < x + w; bx += 24) rect(g, bx, floorY, 1, underY - floorY, C.umber0);
+  // crawlspace
+  ditherGradientV(g, x, underY, w, groundY - underY, [C.ink, C.void, C.void]);
+  ditherRect(g, x, groundY, w, bottom - groundY, C.umber0, C.soot, 0.4);
+  rect(g, x, groundY, w, 1, C.umber1);
+}
+
+/** Static sheet of every baked frame (sampled at frame centres). */
+function drawSheets() {
+  const sh = $('sheet').getContext('2d');
+  sh.fillStyle = C.olive2; sh.fillRect(0, 0, 480, 360);
+  const row = (y, items) => {
+    sh.fillStyle = C.umber3; sh.fillRect(0, y, 480, 2);
+    items.forEach((it, i) => ch.drawPlayer(sh, 20 + i * 40, y, it));
+  };
+  const seq = (state, n, extra = {}) => Array.from({ length: n }, (_, i) => ({ state, phase: (i + 0.5) / n, facing: 1, t: 0, ...extra }));
+  row(86, seq('walk', 12));
+  row(176, seq('hold', 12));
+  row(266, [...Array.from({ length: 4 }, (_, i) => ({ state: 'idle', t: [0, 0.75, 1.2, 1.7][i] })), ...seq('flinch', 8)]);
+  row(356, seq('exit', 8));
+  [0.05, 0.15, 0.25, 0.35, 0.5, 0.7, 0.9, 1.1].forEach((t, i) => ch.drawHand(sh, 340 + (i % 4) * 34, i < 4 ? 316 : 346, t));
+
+  const ls = $('lsheet').getContext('2d');
+  ls.fillStyle = C.void; ls.fillRect(0, 0, 960, 480);
+  const lrow = (y, state, n, opts = {}) => {
+    ls.fillStyle = C.umber2; ls.fillRect(0, y - 78, 960, 8); ls.fillStyle = C.umber1; ls.fillRect(0, y, 960, 2);
+    for (let i = 0; i < n; i++) {
+      const ph = opts.once ? i / (n - 1) : (i + 0.5) / n;
+      ch.drawListener(ls, 60 + i * 115, y, { state, phase: ph, facing: 1, alert: 0, t: i * 0.63 }, y - 70);
+    }
+  };
+  lrow(78, 'crawl', 8); lrow(158, 'lunge', 6); lrow(238, 'retreat', 8);
+  lrow(318, 'listen', 6); lrow(398, 'knock', 6, { once: true }); lrow(478, 'reach', 6, { once: true });
+}
+drawSheets();
+
+window.loupe = (id, x, y, w, h, z = 6) => {
+  const L = $('loupe');
+  if (!id) { L.style.display = 'none'; return; }
+  L.width = w; L.height = h;
+  const g = L.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h);
+  g.drawImage($(id), x, y, w, h, 0, 0, w, h);
+  L.style.width = w * z + 'px'; L.style.height = h * z + 'px';
+  L.style.display = 'block';
+};
+
+const state = { t: 0, last: performance.now() };
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - state.last) / 1000); state.last = now;
+  if ($('play').checked) {
+    state.t += dt * +$('speed').value;
+    const ph = (state.t / 1.4) % 1;
+    $('phase').value = ph;
+  }
+  const phase = +$('phase').value;
+  $('phaseV').textContent = phase.toFixed(3);
+  const facing = $('flip').checked ? -1 : 1;
+  const alert = +$('alert').value;
+  const t = state.t;
+
+  // --- scene ---
+  sg.fillStyle = C.void; sg.fillRect(0, 0, 480, 270);
+  corridor(sg, 0, 480, 22, FLOOR, UNDER, GROUND, 270);
+  const poses = ['idle', 'walk', 'hold', 'flinch', 'exit'];
+  poses.forEach((st, i) => ch.drawPlayer(sg, 44 + i * 78, FLOOR, { state: st, phase, facing, t }));
+  ch.drawHand(sg, 452, FLOOR, (t % 3));
+  const lp = $('lpose').value;
+  const lpose = { state: lp, phase, facing, alert, t };
+  ch.drawListener(sg, 240, GROUND, lpose, UNDER);
+  // gameplay probe: head x
+  const hx = ch.listenerHeadX(240, lpose);
+  sg.fillStyle = C.green; sg.fillRect(Math.round(hx), GROUND + 4, 1, 4);
+  $('headx').textContent = `listenerHeadX(240) = ${hx.toFixed(1)} (green tick)`;
+
+  // --- gallery: 2 columns × 3 rows of crawlspace strips ---
+  gg.fillStyle = C.void; gg.fillRect(0, 0, 480, 300);
+  const L = ['listen', 'crawl', 'lunge', 'knock', 'reach', 'retreat'];
+  L.forEach((st, i) => {
+    const col = i < 3 ? 0 : 1, row = i % 3;
+    const x = col * 240, top = row * 100;
+    const fl = top + 2, un = fl + 8, gr = un + 70;
+    gg.save(); gg.beginPath(); gg.rect(x, top, 240, 100); gg.clip();
+    corridor(gg, x, 240, top, fl, un, gr, top + 100);
+    ch.drawListener(gg, x + 120, gr, { state: st, phase, facing, alert, t }, un);
+    gg.restore();
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
