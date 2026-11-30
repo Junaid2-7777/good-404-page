@@ -80,7 +80,7 @@ export const TUNING = {
 };
 
 const START_X = LAMPS[0];
-const CHECKPOINTS = [LAMPS[0], LAMPS[2]];   // start lamp + middle lamp
+const CHECKPOINTS = [LAMPS[0], LAMPS[2], LAMPS[3]];   // start lamp, middle lamp, last lamp before the door
 const DOOR_TRIGGER = DOOR.x0 - 8;
 const MIN_X = 18;
 const NOTES_H = 176; // chalk layer: wall + wainscot
@@ -508,7 +508,7 @@ export function createCorridor(opts = {}) {
 
       // checkpoints, loose/rug hints, the door
       CHECKPOINTS.forEach((cp, i) => {
-        if (!reached.has(i) && player.x >= cp) { reached.add(i); checkpoint = cp; announce('checkpoint', { index: i }); if (i === 1) L.patrol = Math.max(L.patrol, cp + 220); }
+        if (!reached.has(i) && player.x >= cp) { reached.add(i); checkpoint = cp; announce('checkpoint', { index: i }); if (i >= 1) L.patrol = Math.max(L.patrol, Math.min(cp + 220, DOOR.x0 - 60)); }
       });
       if (!looseAnnounced) {
         for (const i of looseIdx) {
