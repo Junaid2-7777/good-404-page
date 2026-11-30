@@ -375,7 +375,11 @@ html[data-scene='corridor'] .brand { border-bottom-color: transparent; }
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 720px) {
-  :root { --fs-1: 24px; --fs-2: 24px; --fs-hero: 96px; --fs-toast: 12px; --gutter: 16px; --stage-reserve: 250px; }
+  :root { --fs-1: 18px; --fs-2: 24px; --fs-hero: 96px; --fs-toast: 12px; --gutter: 16px; --stage-reserve: 250px; }
+  body { line-height: 1.45; }
+  .menu-item { font-size: var(--fs-1); }
+  .title { font-size: var(--fs-2); }
+  .meter-letters { font-size: var(--fs-2); }
   .topbar { flex-wrap: wrap; gap: 10px; min-height: 56px; }
   .brand { border-bottom: 0; padding-bottom: 0; gap: 8px; }
   .brand-mark { width: 24px; height: 24px; }
