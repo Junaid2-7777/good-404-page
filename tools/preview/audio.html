@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 · audio harness</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: #0c0908; color: #f1e6d6;
+    font: 14px/1.45 ui-monospace, Consolas, monospace;
+  }
+  h1 { font-size: 16px; margin: 0 0 4px; color: #f5a524; }
+  p.note { margin: 0 0 14px; color: #a88a5c; max-width: 70ch; }
+  section { border: 1px solid #3a2d22; padding: 10px 12px; margin: 0 0 10px; }
+  h2 { font-size: 12px; margin: 0 0 8px; color: #a88a5c; text-transform: uppercase; letter-spacing: .08em; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button {
+    font: inherit; color: #f1e6d6; background: #1f1813; border: 1px solid #6a5238;
+    padding: 6px 10px; cursor: pointer; touch-action: manipulation;
+  }
+  button:hover { border-color: #d4801c; }
+  button:focus-visible { outline: 2px solid #ffc75e; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: #5a2f0c; border-color: #f5a524; color: #ffe9b0; }
+  button.danger { border-color: #a3141f; }
+  input[type=range] { width: 180px; accent-color: #d4801c; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 14px; }
+  .grid b { color: #f5a524; font-weight: normal; }
+  #meter { height: 8px; background: #1f1813; margin-top: 8px; position: relative; }
+  #meter i { position: absolute; inset: 0 auto 0 0; background: #d4801c; width: 0; }
+  #morse { letter-spacing: .15em; color: #ffc75e; }
+  #log { color: #a88a5c; white-space: pre-line; max-height: 9em; overflow: auto; margin: 6px 0 0; }
+</style>
+<script>
+  // Harness-only instrumentation (runs before the module loads):
+  //  • counts AudioNodes created through context factories and released via
+  //    disconnect() → "live" must return to its baseline after one-shots end;
+  //  • taps whatever connects to ctx.destination into an AnalyserNode so the
+  //    page can show true output peaks in dBFS.
+  (function () {
+    var probe = window.__probe = { created: 0, released: 0, live: new Set(), analyser: null, quiet: false };
+    var Base = window.BaseAudioContext || window.AudioContext;
+    if (!Base) return;
+    var proto = Base.prototype;
+    Object.getOwnPropertyNames(proto).forEach(function (name) {
+      if (!/^create/.test(name)) return;
+      var d = Object.getOwnPropertyDescriptor(proto, name);
+      if (!d || typeof d.value !== 'function') return;
+      var orig = d.value;
+      proto[name] = function () {
+        var n = orig.apply(this, arguments);
+        if (!probe.quiet && n instanceof AudioNode) { probe.created++; probe.live.add(n); }
+        return n;
+      };
+    });
+    var connect = AudioNode.prototype.connect;
+    var disconnect = AudioNode.prototype.disconnect;
+    AudioNode.prototype.connect = function (dest) {
+      var r = connect.apply(this, arguments);
+      if (dest instanceof AudioDestinationNode && this !== probe.analyser) {
+        if (!probe.analyser || probe.analyser.context !== this.context) {
+          probe.quiet = true;
+          probe.analyser = this.context.createAnalyser();
+          probe.quiet = false;
+          probe.analyser.fftSize = 32768;
+        }
+        connect.call(this, probe.analyser);
+      }
+      return r;
+    };
+    AudioNode.prototype.disconnect = function () {
+      if (arguments.length === 0 && probe.live.has(this)) { probe.live.delete(this); probe.released++; }
+      return disconnect.apply(this, arguments);
+    };
+  })();
+</script>
+</head>
+<body>
+<h1>404 · audio harness</h1>
+<p class="note">Every sound in <code>assets/404/audio.js</code>. Starts silent — press <b>Sound</b> first. Peaks are measured after the limiter (true output, dBFS). One-shots should peak around −14…−18 dBFS, ambience far below.</p>
+
+<section>
+  <h2>Power</h2>
+  <div class="row">
+    <button id="sound" aria-pressed="false">Sound: off</button>
+    <button data-call="dispose" class="danger">dispose()</button>
+    <button id="spam">Leak test: 60 one-shots</button>
+  </div>
+  <div class="grid" style="margin-top:8px">
+    <span>enabled <b id="o-en">false</b></span>
+    <span>context <b id="o-state">none</b></span>
+    <span>live nodes <b id="o-live">0</b></span>
+    <span>baseline <b id="o-base">–</b></span>
+    <span>created/released <b id="o-cr">0/0</b></span>
+    <span>peak now <b id="o-now">–∞</b></span>
+    <span>last action peak <b id="o-last">–</b></span>
+    <span>RMS 50 ms <b id="o-rms">–∞</b></span>
+  </div>
+  <div id="meter"><i></i></div>
+  <div id="log" aria-live="polite"></div>
+</section>
+
+<section>
+  <h2>Ambience</h2>
+  <div class="row" role="group" aria-label="ambience">
+    <button data-amb="map" aria-pressed="false">map</button>
+    <button data-amb="corridor" aria-pressed="false">corridor</button>
+    <button data-amb="off" aria-pressed="true">off</button>
+  </div>
+</section>
+
+<section>
+  <h2>Radio</h2>
+  <div class="row">
+    <button id="tx" aria-pressed="false">hold: transmit</button>
+    <button id="loop" aria-pressed="false">Morse loop</button>
+    <label><input type="checkbox" id="below"> pad with knocks from below (/wo)</label>
+    <span id="morse"></span>
+  </div>
+</section>
+
+<section>
+  <h2>Below the floor</h2>
+  <div class="row">
+    <button data-call="knock" data-arg="dot">knock dot</button>
+    <button data-call="knock" data-arg="dash">knock dash</button>
+    <label>crawl <input type="range" id="crawl" min="0" max="1" step="0.01" value="0"></label>
+    <output id="crawl-v">0.00</output>
+    <button id="sweep">crawl sweep</button>
+  </div>
+</section>
+
+<section>
+  <h2>Floor</h2>
+  <div class="row">
+    <button data-call="footstep" data-arg="false">footstep</button>
+    <button data-call="footstep" data-arg="true">footstep masked</button>
+    <button data-call="creak" data-arg="false">creak</button>
+    <button data-call="creak" data-arg="true">creak loud</button>
+    <button id="walk" aria-pressed="false">walk demo</button>
+  </div>
+</section>
+
+<section>
+  <h2>Events &amp; UI</h2>
+  <div class="row">
+    <button data-call="breaker" class="danger">breaker</button>
+    <button data-call="door">door</button>
+    <button data-call="caught">caught</button>
+    <button data-call="ui" data-arg="move">ui move</button>
+    <button data-call="ui" data-arg="select">ui select</button>
+    <button data-call="ui" data-arg="back">ui back</button>
+    <button id="key">telegraph key (hold)</button>
+  </div>
+</section>
+
+<script type="module">
+  import { createAudio } from '/assets/404/audio.js';
+
+  let audio = createAudio();
+  window.__audio = audio; // for scripted measurements from the devtools console
+  const probe = window.__probe;
+  const $ = (s) => document.querySelector(s);
+  const log = (msg) => { const el = $('#log'); el.textContent = (msg + '\n' + el.textContent).slice(0, 1200); };
+
+  /* ---------- meters ---------- */
+  let lastPeak = 0, lastName = '', baseline = null;
+  const db = (x) => (x > 0 ? (20 * Math.log10(x)).toFixed(1) : '–∞');
+  let data = null;
+  function meter() {
+    const a = probe.analyser;
+    let peak = 0, rms = 0;
+    if (a && audio.enabled) {
+      if (!data || data.length !== a.fftSize) data = new Float32Array(a.fftSize);
+      a.getFloatTimeDomainData(data);
+      // peak over the newest ~100 ms; RMS over the newest 50 ms
+      const sr = a.context.sampleRate, n = data.length;
+      for (let i = n - Math.floor(sr * 0.1); i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
+      let s = 0; const m = Math.floor(sr * 0.05);
+      for (let i = n - m; i < n; i++) s += data[i] * data[i];
+      rms = Math.sqrt(s / m);
+      lastPeak = Math.max(lastPeak, peak);
+    }
+    $('#o-now').textContent = db(peak);
+    $('#o-rms').textContent = db(rms);
+    $('#o-last').textContent = lastName ? `${lastName}: ${db(lastPeak)}` : '–';
+    $('#meter i').style.width = Math.min(100, Math.max(0, (60 + 20 * Math.log10(peak || 1e-9)) / 60 * 100)) + '%';
+    $('#o-en').textContent = audio.enabled;
+    $('#o-state').textContent = a ? a.context.state : 'none';
+    $('#o-live').textContent = probe.live.size;
+    $('#o-cr').textContent = `${probe.created}/${probe.released}`;
+    $('#o-base').textContent = baseline ?? '–';
+  }
+  setInterval(meter, 50);
+  const mark = (name) => { lastName = name; lastPeak = 0; };
+
+  /* ---------- power ---------- */
+  $('#sound').addEventListener('click', async () => {
+    const want = !audio.enabled;
+    const got = await audio.setEnabled(want);
+    $('#sound').setAttribute('aria-pressed', String(got));
+    $('#sound').textContent = 'Sound: ' + (got ? 'on' : 'off');
+    log(`setEnabled(${want}) → ${got}`);
+    if (got && baseline === null) setTimeout(() => { baseline = probe.live.size; }, 400);
+  });
+
+  /* ---------- simple calls ---------- */
+  document.querySelectorAll('[data-call]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const fn = b.dataset.call;
+      let arg = b.dataset.arg;
+      if (arg === 'true') arg = true; else if (arg === 'false') arg = false;
+      mark(fn + (arg !== undefined ? `(${arg})` : ''));
+      if (fn === 'dispose') {
+        audio.dispose();
+        log('disposed — reload to start again');
+        return;
+      }
+      audio[fn](arg);
+      log(`${fn}(${arg ?? ''})`);
+    });
+  });
+
+  $('#spam').addEventListener('click', () => {
+    mark('spam');
+    const fns = [
+      () => audio.knock('dot'), () => audio.knock('dash'), () => audio.footstep(false),
+      () => audio.footstep(true), () => audio.creak(false), () => audio.creak(true),
+      () => audio.door(), () => audio.caught(), () => audio.ui('move'), () => audio.ui('select'),
+    ];
+    let i = 0;
+    const id = setInterval(() => {
+      fns[i % fns.length]();
+      if (++i >= 60) { clearInterval(id); log('spam done — live should return to baseline in ~2 s'); }
+    }, 60);
+  });
+
+  /* ---------- ambience ---------- */
+  document.querySelectorAll('[data-amb]').forEach((b) => {
+    b.addEventListener('click', () => {
+      audio.ambience(b.dataset.amb);
+      mark('ambience ' + b.dataset.amb);
+      document.querySelectorAll('[data-amb]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      log(`ambience('${b.dataset.amb}')`);
+    });
+  });
+
+  /* ---------- hold buttons (pointer + keyboard) ---------- */
+  function holdButton(el, down, up) {
+    let held = false;
+    const on = (e) => { if (held) return; held = true; el.setAttribute('aria-pressed', 'true'); down(); e.preventDefault?.(); };
+    const off = () => { if (!held) return; held = false; el.setAttribute('aria-pressed', 'false'); up(); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) on(e); });
+    el.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') off(); });
+    el.addEventListener('blur', off);
+  }
+  holdButton($('#tx'), () => { mark('transmit'); audio.transmit(true, 'radio'); }, () => audio.transmit(false, 'radio'));
+  holdButton($('#key'), () => { mark('key'); audio.key(true); }, () => audio.key(false));
+
+  /* ---------- crawl ---------- */
+  $('#crawl').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    $('#crawl-v').textContent = v.toFixed(2);
+    mark('crawl ' + v.toFixed(2));
+    audio.crawl(v);
+  });
+  $('#sweep').addEventListener('click', () => {
+    mark('crawl sweep');
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      const v = t < 2 ? t / 2 : Math.max(0, 1 - (t - 2) / 2);
+      $('#crawl').value = v; $('#crawl-v').textContent = v.toFixed(2);
+      audio.crawl(v);
+      if (t >= 4) clearInterval(id);
+    }, 30);
+  });
+
+  /* ---------- fake Morse timeline (mirrors signal.js timing) ---------- */
+  const MORSE = { W: '.--', R: '.-.', O: '---', K: '-.-', Q: '--.-', T: '-' };
+  function timeline(letters, unit = 0.12, farn = 2.2) {
+    const pulses = [];
+    let t = 0;
+    letters.forEach(([ch, source], li) => {
+      [...MORSE[ch]].forEach((sym, pi) => {
+        const d = (sym === '.' ? 1 : 3) * unit;
+        pulses.push({ t0: t, t1: t + d, kind: sym === '.' ? 'dot' : 'dash', source, ch });
+        t += d + (pi < MORSE[ch].length - 1 ? unit : 0);
+      });
+      t += li < letters.length - 1 ? 3 * unit * farn : 7 * unit * farn;
+    });
+    return { pulses, duration: t };
+  }
+  let loopId = 0, tl = null, prev = 0, start = 0, txOn = false, lastOff = -1;
+  function edges(now) {
+    const a = prev, b = now;
+    prev = now;
+    for (let k = Math.floor(a / tl.duration); k <= Math.floor(b / tl.duration); k++) {
+      const base = k * tl.duration;
+      for (const p of tl.pulses) {
+        if (a < base + p.t0 && base + p.t0 <= b) {
+          if (p.source === 'below') audio.knock(p.kind); else { audio.transmit(true, 'radio'); txOn = true; }
+          $('#morse').textContent = `${p.ch} ${p.kind} (${p.source})`;
+        }
+        if (a < base + p.t1 && base + p.t1 <= b) {
+          audio.transmit(false, p.source);
+          txOn = false; lastOff = performance.now();
+          $('#morse').textContent = '';
+        }
+      }
+    }
+  }
+  function startLoop() {
+    const letters = $('#below').checked
+      ? [['W', 'radio'], ['O', 'radio'], ['Q', 'below'], ['T', 'below']]
+      : [['W', 'radio'], ['R', 'radio'], ['O', 'radio'], ['K', 'radio']];
+    tl = timeline(letters);
+    start = performance.now(); prev = -1e-6;
+    loopId = setInterval(() => edges((performance.now() - start) / 1000), 8);
+  }
+  function stopLoop() {
+    clearInterval(loopId); loopId = 0;
+    audio.transmit(false, 'radio'); txOn = false;
+    $('#morse').textContent = '';
+  }
+  $('#loop').addEventListener('click', () => {
+    const on = !loopId;
+    if (on) { mark('morse loop'); startLoop(); } else stopLoop();
+    $('#loop').setAttribute('aria-pressed', String(on));
+    log(on ? 'Morse loop on' : 'Morse loop off');
+  });
+  $('#below').addEventListener('change', () => { if (loopId) { stopLoop(); startLoop(); } });
+
+  /* ---------- walk demo: steps masked by the crackle, creaks in silence ---------- */
+  let walkId = 0;
+  $('#walk').addEventListener('click', () => {
+    if (walkId) { clearInterval(walkId); walkId = 0; $('#walk').setAttribute('aria-pressed', 'false'); return; }
+    mark('walk');
+    $('#walk').setAttribute('aria-pressed', 'true');
+    walkId = setInterval(() => {
+      const masked = txOn || performance.now() - lastOff < 160;
+      audio.footstep(masked);
+      if (!masked) audio.creak(Math.random() < 0.25);
+    }, 480);
+  });
+</script>
+</body>
+</html>
