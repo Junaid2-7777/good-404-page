@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>404 · trailer composer</title>
+  <style>
+    html, body { margin: 0; background: #06050a; color: #c9ad7b; font: 14px ui-monospace, monospace; }
+    canvas { display: block; width: 960px; height: 540px; image-rendering: pixelated; }
+    #log { padding: 8px; }
+  </style>
+</head>
+<body>
+  <canvas id="out" width="960" height="540"></canvas>
+  <div id="log">ready — call <code>await window.render({ sink: 'http://localhost:4041' })</code>, or <code>preview(t)</code></div>
+  <script type="module" src="./trailer.js"></script>
+</body>
+</html>

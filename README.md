@@ -1,105 +1,146 @@
-# 404
+# 404 — your typo is haunted
 
-A haunted radio-beacon error page for the [haX.baby 404 Hackathon](https://hax.baby/hack404/problem) (Haunted world).
+[![404: your typo is haunted](docs/media/thumbnail.png)](https://good-404-page.vercel.app/wrok)
 
-**Live:** <https://good-404-page.vercel.app/wrok> · try any broken address, shallow or nested: [`/radio`](https://good-404-page.vercel.app/radio), [`/basement`](https://good-404-page.vercel.app/basement), [`/wo`](https://good-404-page.vercel.app/wo), [`/deep/lost/page`](https://good-404-page.vercel.app/deep/lost/page), [`/certifications`](https://good-404-page.vercel.app/certifications).
+> Most 404 pages say *"oops"*.
+> This one turns your typo into a Morse code radio signal… and something under the floor is listening.
 
-> Station 404 is a navigation beacon. It keys every lost address as a Morse call sign so lost people can find their way home. Something under the floor listens for footsteps.
+**▶ Play it:** <https://good-404-page.vercel.app/wrok>
+Or break any link you like: [`/radio`](https://good-404-page.vercel.app/radio) · [`/basement`](https://good-404-page.vercel.app/basement) · [`/wo`](https://good-404-page.vercel.app/wo) · [`/deep/lost/page`](https://good-404-page.vercel.app/deep/lost/page) · [`/certifications`](https://good-404-page.vercel.app/certifications)
 
-## The story
+Made for the [haX.baby 404 Hackathon](https://hax.baby/hack404/problem) · Haunted world · no frameworks · ~90 KB · zero trackers
 
-You typed `/wrok`. The station's evacuation map lights up, and its corridors spell **404**. The beacon is already transmitting your mistake as Morse: `W R O K` = `.-- .-. --- -.-`.
+---
 
-1. **Find your way back.** The camera zooms into a junction. One door leads Home, the other leads to what you probably meant (`Work → /#projects`). Pick one.
-2. **Cross the floor.** In the corridor, a figure crouches under the boards with its ear pressed to the wood. **Walk while the transmitter crackles. Stop when it goes quiet.** Every Morse pulse masks your footsteps. Step in the silence and a board creaks, and it crawls toward the sound. A loose board only stays quiet under a *long* pulse.
-   - **Rugs** are always quiet footing, places to wait out a long silence.
-   - **Rusty bolts** lie on the boards. Pick one up and throw it (`E`) to make a noise somewhere else and lure the listener away.
-   - **It gets aware.** Every creak makes it more alert. At full alert it *hunts*: it moves faster than you and hears you from further away. A catch wakes you at the last lamp you reached (there are three), and it stays wary of you afterwards. Stand still and it loses you.
-   - **The door is locked** by your own call sign: key its first letter on the telegraph (`Space`), or just type it. Get it wrong and the handle rattles.
-3. **Or take the easy way out.** The breaker trips, red current races through the map's wiring, the lamps die, and you're home.
+## The 30-second tour
 
-Your address *is* the level. The letters set the rhythm. Short paths get padded with letters **knocked from beneath the floor**, and the full path seeds the loose boards. Sharing a broken link shares the exact encounter. Sparse call signs (all dots, like `/hes`) get a slightly tighter tempo so every address stays fair.
+<table>
+<tr>
+<td width="50%"><img src="docs/media/01-typo.png" alt="Typing a broken URL"><br><b>1. You make a typo.</b><br>The server answers with a <i>real</i> HTTP 404. Not a redirect, not a fake 200.</td>
+<td width="50%"><img src="docs/media/02-station.png" alt="The station map spelling 404"><br><b>2. A radio station wakes up.</b><br>Its evacuation map is the error message: the corridors literally spell <b>404</b>.</td>
+</tr>
+<tr>
+<td><img src="docs/media/03-morse.png" alt="The typo as Morse code"><br><b>3. Your typo goes on air.</b><br><code>/wrok</code> becomes <code>W R O K</code>, keyed as <code>·−− ·−· −−− −·−</code>. The lamps flicker in time.</td>
+<td><img src="docs/media/04-junction.png" alt="The junction with two doors"><br><b>4. It guesses what you meant.</b><br>Two doors: Home, or the page you were probably after. <i>Work? Work.</i></td>
+</tr>
+<tr>
+<td><img src="docs/media/05-listening.png" alt="The listener under the floor"><br><b>5. Then the corridor.</b><br>You walk on the boards. Something crouches underneath with its ear to the wood.</td>
+<td><img src="docs/media/corridor.gif" alt="Walking in rhythm with the signal"><br><b>6. Walk while it crackles. Freeze when it's quiet.</b><br>Every Morse pulse hides your footsteps. Silence doesn't.</td>
+</tr>
+<tr>
+<td><img src="docs/media/07-caught.png" alt="Getting caught"><br><b>7. "Just hold →" is not a strategy.</b><br>Step in the silence and a board creaks. It crawls toward the sound, then it starts <i>hunting</i>.</td>
+<td><img src="docs/media/08-bolts.png" alt="Throwing a bolt"><br><b>8. Fight dirty.</b><br>Pick up rusty bolts and throw them (<kbd>E</kbd>). It'll go and check on the noise. It's not very smart.</td>
+</tr>
+<tr>
+<td><img src="docs/media/09-door.png" alt="The Morse lock on the door"><br><b>9. The door's password is… your typo.</b><br>Key its first letter on the telegraph (<kbd>Space</kbd>: short = ·, long = −), or just type it.</td>
+<td><img src="docs/media/10-rage-quit.png" alt="The breaker trips"><br><b>10. Or rage-quit in style.</b><br>"Take the easy way out" trips the breaker: red current races through the wiring, the lamps die, and you're home.</td>
+</tr>
+</table>
 
-**The station remembers.** Come back to the same broken address and the wall has a chalk ✕ and *YOU* wherever the listener caught you before. The map counts your visits.
+## How to play
 
-## Helpful first
+| | Keyboard | Touch / mouse |
+| --- | --- | --- |
+| Walk | hold <kbd>→</kbd> or <kbd>D</kbd> | hold ▶, or press and hold the scene |
+| Step back | <kbd>←</kbd> or <kbd>A</kbd> | ◀ |
+| Throw a bolt | <kbd>E</kbd> | the bolt button |
+| Telegraph key | <kbd>Space</kbd> (short = ·, long = −) | the key button |
+| Mute / unmute | <kbd>M</kbd> | the speaker, top right |
+| Back to the map | <kbd>Esc</kbd> | "Back to the map" |
 
-- The page returns a **real HTTP 404** for every missing path. Vercel serves `404.html` for both shallow and nested routes.
-- The explanation and the **Home** link are plain HTML. They render before any script and also work with JavaScript off. A tiny inline script names the missing path before anything else loads.
-- "Did you mean…?" matches the broken path against the portfolio's real routes, with typo tolerance (`/wrok → Work`, `/projetcs → Projects`), legacy URLs (`/certifications → Achievements`) and aliases (`/cv → Résumé`).
-- **Go home** stays visible in the top bar the whole time, in every scene, and works in a fresh tab with no history.
-- After two catches, or 40 seconds, the corridor offers to skip straight to your destination.
-- Walking without listening never pays: holding → the whole way never reaches the door (play-tested with a bot on six addresses), while a careful player crosses in about 30–45 s. After a second catch the page suggests **Slow signal**.
+**Golden rule:** watch the meter. 🟩 **WALK** while it crackles, 🟥 **STOP** when it goes quiet. Loose boards only stay quiet under a *long* pulse. Rugs are always quiet. Three lamps along the way are checkpoints.
 
-## Side quests
+## Things you might not notice
 
-| Quest | How |
+- **Your address *is* the level.** The letters set the rhythm, and the whole path seeds where the loose boards, rugs and bolts go. Share a broken link and your friend gets the exact same floor.
+- **Short paths get help from below.** `/wo` is only two letters, so the missing ones are *knocked from under the floor*.
+- **The station remembers you.** Come back to the same broken link and the wall has a chalk ✕ *YOU* everywhere it caught you last time. The map stamps your visit count too.
+- **There's a secret.** Open the browser console, or read the notes pinned on the corridor's bulletin board. Answer it and a third door appears.
+- **Notes for the next lost soul.** Leave a (templated, always-kind) note under the floor. Other visitors see it chalked on the corridor wall.
+- **It works offline**, and it speaks **English, हिन्दी and Español**.
+
+## Helpful first (the boring-but-important bit)
+
+A 404 page's real job is getting you unlost, so the game never gets in the way:
+
+- **Real HTTP 404** for every missing path, shallow (`/ghost`) or nested (`/deep/lost/page`).
+- The explanation and the **Home** link are plain HTML. They show up before any game code loads and still work with JavaScript off.
+- **"Did you mean…?"** checks the broken path against the portfolio's real pages, with typo tolerance (`/wrok → Work`, `/projetcs → Projects`), old URLs (`/certifications → Achievements`) and nicknames (`/cv → Résumé`).
+- **Go home** sits in the top bar on every screen, and works in a fresh tab with no history.
+- Stuck? After two catches or 40 seconds, a **skip** link appears. **Slow signal** stretches the Morse for anyone who wants more time.
+- Popups point out the mute button, how to walk, and how to key the door.
+
+## Hackathon checklist
+
+| Rule | How it's met |
 | --- | --- |
-| Guestbook of the lost | Leave a templated note (no free text, so it stays kind). Later visitors see it chalked on the corridor wall. |
-| It knows the way back | Typo-tolerant route matching against the portfolio inventory ([`PORTFOLIO-ROUTES.md`](PORTFOLIO-ROUTES.md)). |
-| Sound, with a mute | Fully synthesized WebAudio: CW beacon tone and crackle, creaks, knocks, mains hum. Starts silent, and the mute toggle is always visible. |
-| Works offline | A network-first service worker. With no network, any address still gets the station, with a 404 status. |
-| A secret for the curious | Open the console, or read the notes on the bulletin board. Answer it and a third door opens. |
-| Lost in three languages | English, हिन्दी, Español (toggle in the top bar). |
+| True HTTP 404, shallow + nested | Static `404.html` on Vercel, no rewrites, root-relative assets ([check script](tools/check-404.mjs)) |
+| Clear escape route | **Go home** and **Take the easy way out** are plain links, visible from the first paint |
+| One world | Haunted: a radio beacon, static, one signal that remembers the way back |
+| Something worth finding | The Morse corridor, the door lock, and the SOS secret |
+| Starts silent, visible mute | Sound only starts after you click *Find your way back*; <kbd>M</kbd> or the speaker mutes |
+| Reduced motion | No zooms, shakes, flicker or static; the quick exit goes straight home |
+| 360 px + keyboard + screen readers | One-screen layout with no scrolling, real buttons and links, labelled canvas, a polite live region |
+| No console errors, fast load | ~90 KB total, no third-party requests; checked live with `tools/check-404.mjs` |
+| Side quests | All six: guestbook, way back, sound with mute, offline, secret, three languages |
 
-## Accessibility & performance
+## Under the hood
 
-- Keyboard: `↑ ↓ Enter` for menus, `→/D` to walk, `←/A` to step back, `Esc` for the map, `Space` for the telegraph key. Touch: hold ▶.
-- Screen readers get real headings, links and buttons, plus a polite live region for game events. The canvas is labelled.
-- `prefers-reduced-motion`: no zooms, shakes or flicker, and the quick exit goes Home immediately.
-- **Slow signal** stretches the Morse timing. You can play with sound off by watching the meter, or with sound on by ear.
-- No frameworks, no build step, no third-party requests, no trackers. All art is drawn in code at low resolution and upscaled pixel-perfect.
+- **No framework, no build step.** Plain ES modules served as static files.
+- **Every pixel is drawn in code** at low resolution and scaled up crisp: the 404-shaped map, the corridor, both characters. Only colours from one palette.
+- **A hand-made pixel font** ([`font/`](assets/404/font)) used by both the canvas and the page text.
+- **Every sound is synthesized** with WebAudio: the CW beacon, crackle, creaks, knocks, the heartbeat, the breaker.
+- **The trailer is rendered from the real game.** [`tools/trailer/`](tools/trailer) drives the actual modules frame by frame, scores them with a synthesized soundtrack, and muxes the MP4 with ffmpeg.
 
-## Exits
-
-Every exit goes to the portfolio at <https://junaidahamed.runs-on.dev>. **Home** is `/`. The suggested door is whatever the broken path most likely meant, from the inventory in [`PORTFOLIO-ROUTES.md`](PORTFOLIO-ROUTES.md). The links become relative automatically if the page is ever served from the portfolio itself.
-
-## Shared guestbook (optional)
-
-Notes are templated (two dropdowns, no free text), so the guestbook can't be used to post anything unkind. Without storage, `api/notes.js` answers `{ enabled: false }` and each visitor's notes stay on their device. To share them, add **Upstash Redis** from the Vercel Marketplace to the project. It injects `KV_REST_API_URL` and `KV_REST_API_TOKEN`; redeploy and the wall starts showing other people's notes.
-
-## Run it locally
+<details>
+<summary>Run it locally</summary>
 
 ```sh
-node tools/serve.mjs          # http://localhost:4040/wrok  (missing paths → 404.html with status 404)
-node tools/check-404.mjs      # verifies 200/404 statuses and every asset
+node tools/serve.mjs                    # http://localhost:4040/wrok (missing paths → 404.html, status 404)
+node tools/check-404.mjs                # statuses + every asset
 node tools/check-404.mjs https://good-404-page.vercel.app
 node tools/test-routes.mjs && node tools/test-signal.mjs
 ```
 
-Open any missing path with `?debug` and the corridor can be play-tested headlessly: `const { play } = await import('/tools/preview/bot.js'); await play({ lag: 0.2 })`. Each module also has a visual harness in `tools/preview/`. In DevTools, the only console line is the night-log note; Chrome may also print its standard notice that the document returned 404, which is the point.
+Add `?debug` to any missing path to play-test the corridor with a bot:
+`const { play } = await import('/tools/preview/bot.js'); await play({ lag: 0.2 })`.
+Each module has a visual harness in [`tools/preview/`](tools/preview).
+</details>
 
-## How the 404 routing works
-
-The project is a static Vercel deployment. Any path that doesn't match a file is answered with `/404.html` and status **404**, for top-level and nested paths alike. There are no rewrites and no SPA fallback. Every asset URL is root-relative (`/assets/404/…`), so `/a/b/c` loads them correctly. `vercel.json` only adds headers.
-
-## Project layout
+<details>
+<summary>Project layout</summary>
 
 ```
-404.html                 the error page (works before / without JS)
-assets/404/app.js        scene flow, Morse clock, HUD, input, secret, guestbook UI
-assets/404/signal.js     address → Morse call sign → pulse timeline (masking rules)
-assets/404/routes.js     portfolio routes + typo-tolerant "did you mean"
-assets/404/map.js        the 404-shaped station floor plan: zoom, junction, breaker
-assets/404/map-layout.js floor plan, doors, props and wiring as data
-assets/404/map-sprites.js hand-placed furniture sprites
-assets/404/corridor.js   side-view corridor: stealth gameplay
-assets/404/corridor-art.js corridor environment art (pre-baked layers)
-assets/404/characters.js the visitor and the listener (pixel sprites)
-assets/404/audio.js      synthesized sound
-assets/404/font.js       hand-made pixel font (canvas); font/ holds glyphs.js + the WOFF for the DOM
-assets/404/palette.js    the only colours used anywhere
-assets/404/pixel.js      pixel-art toolkit: dithering, pixelize, seeded RNG
-assets/404/i18n.js       English / हिन्दी / Español
-sw.js                    offline support
-api/notes.js             guestbook (Upstash Redis via Vercel Marketplace, optional)
-tools/                   dev server, checks, tests, font builder
+404.html                   the error page (works before / without JS)
+assets/404/app.js          scenes, Morse clock, HUD, input, popups, secret, guestbook UI
+assets/404/signal.js       address → Morse call sign → pulse timeline
+assets/404/routes.js       portfolio routes + typo-tolerant "did you mean"
+assets/404/map*.js         the 404-shaped station map: layout, sprites, zoom, breaker
+assets/404/corridor*.js    the corridor: stealth gameplay + pre-baked environment art
+assets/404/characters.js   the visitor and the thing under the floor
+assets/404/audio.js        synthesized sound
+assets/404/font.js, font/  the pixel font (canvas + WOFF)
+assets/404/palette.js      the only colours used anywhere
+assets/404/pixel.js        pixel-art toolkit: dithering, pixelize, seeded RNG
+assets/404/i18n.js         English / हिन्दी / Español
+sw.js                      offline support
+api/notes.js               guestbook (optional Upstash Redis via the Vercel Marketplace)
+tools/                     dev server, checks, tests, font builder, trailer renderer
 ```
+</details>
+
+<details>
+<summary>Exits and the shared guestbook</summary>
+
+Every exit goes to the portfolio at <https://junaidahamed.runs-on.dev>: **Home** is `/`, and the suggested door comes from [`PORTFOLIO-ROUTES.md`](PORTFOLIO-ROUTES.md).
+
+Guestbook notes stay on each visitor's device until storage is connected. To share them, add **Upstash Redis** from the Vercel Marketplace (it sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`) and redeploy.
+</details>
 
 ## Credits & AI disclosure
 
-- Concept, direction and navigation design: Junaid. The concept was developed with OpenAI Codex, and the four concept images in `docs/` were made with OpenAI image generation.
-- Code, pixel art (drawn procedurally in code), font and sound were built with Anthropic's Claude (Claude Code), directed by Junaid.
-- No third-party assets, libraries or fonts.
+- **Concept, direction and navigation design:** Junaid. The concept was developed with OpenAI Codex; the four concept images in [`docs/under-the-floor/`](docs/under-the-floor) were made with OpenAI image generation (reference only, not shipped).
+- **Code, pixel art, font, sound and trailer:** built with Anthropic's Claude (Claude Code), directed by Junaid.
+- **Third-party assets, libraries or fonts:** none.
 
 MIT licensed.
