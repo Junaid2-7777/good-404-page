@@ -822,6 +822,7 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'm' || e.key === 'M') && !e.repeat && !lockOpen) { setSound(!(S.audio && S.audio.enabled)); return; }
 
   if (S.scene === 'corridor' && S.corridor) {
+    if (S.corridor.skipIntro) S.corridor.skipIntro(); // any key ends the opening shot
     const h = S.corridor.getHud ? S.corridor.getHud() : {};
     if (h.lock && !h.lock.open && /^[a-z0-9]$/i.test(e.key) && S.corridor.letterTyped) {
       if (!e.repeat) S.corridor.letterTyped(e.key.toUpperCase());
@@ -1157,6 +1158,7 @@ let stagePointer = null;
 el.stage.addEventListener('pointerdown', (e) => {
   if (S.scene !== 'corridor' || e.button > 0) return;
   e.preventDefault();
+  if (S.corridor && S.corridor.skipIntro) S.corridor.skipIntro();
   const r = el.stage.getBoundingClientRect();
   const forward = (e.clientX - r.left) / r.width > 0.25;
   stagePointer = e.pointerId;

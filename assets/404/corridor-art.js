@@ -43,6 +43,15 @@ export const ANTENNA = { x: 906, y: 95 };
 // two staggered columns between the cork board and the pipes, one on the wainscot under the plaque
 export const CHALK_SLOTS = [[506, 46], [626, 60], [506, 92], [626, 100], [232, 138]];
 
+/**
+ * Cool accents (palette ramps teal = radio phosphor, violet = night sky / cool shadow).
+ * Fallbacks are the palette's published values so the art never breaks mid-update.
+ */
+export const ACC = {
+  teal0: C.teal0 || '#0f3b3f', teal1: C.teal1 || '#1b6b6b', teal2: C.teal2 || '#2fa79a', teal3: C.teal3 || '#6fe0c8',
+  violet0: C.violet0 || '#1a1230', violet1: C.violet1 || '#2e1f4f', violet2: C.violet2 || '#4b3478',
+};
+
 const LAMP_BULB_Y = 43;
 const CONE = { w: 150, h: 212, top: 26 };
 
@@ -354,6 +363,19 @@ function paintWainscot(g, R) {
 }
 
 /** Floor deck: top surface 172–178, board ends (face) 178–186, nails + seams. */
+/** Cool indigo shadow pooling in the corridor's far corners and low along the wainscot. */
+function paintCoolShadows(g) {
+  for (let y = 22; y < DECK_Y; y++) {
+    for (const [x0, w, flip] of [[0, 56, false], [WORLD_W - 44, 44, true]]) {
+      for (let x = x0; x < x0 + w; x++) {
+        const t = flip ? (x - x0) / w : 1 - (x - x0) / w;
+        if (bayer(x, y) < t * t * 0.6) px(g, x, y, ACC.violet0);
+      }
+    }
+  }
+  for (let y = 156; y < 166; y++) dRect(g, 0, y, WORLD_W, 1, null, ACC.violet0, ((y - 156) / 10) * 0.35);
+}
+
 function paintFloor(g, R) {
   for (let i = 0; i * BOARD_W < WORLD_W; i++) {
     const x = i * BOARD_W;
@@ -384,13 +406,15 @@ function paintFloor(g, R) {
 
 function paintCrawlspace(g, R) {
   gradV(g, 0, UNDER_Y, WORLD_W, H - UNDER_Y, [C.soot, C.ink2, C.ink, C.ink, C.ink, C.void]);
+  // a faint cool indigo haze in the deep dark, so the amber leaks read warm against it
+  for (let y = 198; y < 252; y++) dRect(g, 0, y, WORLD_W, 1, null, ACC.violet0, Math.sin(((y - 198) / 54) * Math.PI) * 0.3);
   rect(g, 0, UNDER_Y, WORLD_W, 2, C.ink);
   dRect(g, 0, UNDER_Y + 2, WORLD_W, 2, null, C.ink, 0.5);
   // back foundation wall: faint courses of blocks
   for (let y = 196; y < 244; y += 8) {
     const off = ((y / 8) & 1) * 10;
-    for (let x = -off; x < WORLD_W; x += 20) if (R.chance(0.6)) rect(g, x, y, 1, 7, C.ink2);
-    dRect(g, 0, y, WORLD_W, 1, null, C.ink2, 0.5);
+    for (let x = -off; x < WORLD_W; x += 20) if (R.chance(0.6)) rect(g, x, y, 1, 7, R.chance(0.5) ? ACC.violet0 : C.ink2);
+    dRect(g, 0, y, WORLD_W, 1, null, ACC.violet0, 0.5);
   }
   // posts + braces
   for (let x = 48; x < WORLD_W; x += 96) {
@@ -536,9 +560,13 @@ function paintWindowFrame(g, R) {
 
 export function paintSky() {
   const { c, g } = makeCanvas(SKY.w, SKY.h);
-  gradV(g, 0, 0, SKY.w, SKY.h, [C.void, C.cabinet, C.ink2, C.olive0, C.olive1]);
+  gradV(g, 0, 0, SKY.w, SKY.h, [C.void, ACC.violet0, ACC.violet0, ACC.violet1, ACC.violet2]);
   const R = rng(0x5a7);
-  for (let i = 0; i < 34; i++) px(g, R.int(0, SKY.w), R.int(0, SKY.h - 26), R.pick([C.umber2, C.umber3, C.sand, C.olive3]));
+  for (let i = 0; i < 14; i++) px(g, R.int(0, SKY.w), R.int(0, SKY.h - 26), R.pick([ACC.violet2, C.umber3]));
+  // a couple of real stars (placed to show through the broken panes)
+  for (const [sx, sy] of [[104, 8], [150, 14], [60, 20], [176, 6]]) {
+    px(g, sx, sy, C.bone); px(g, sx - 1, sy, ACC.violet2); px(g, sx + 1, sy, ACC.violet2); px(g, sx, sy - 1, ACC.violet2); px(g, sx, sy + 1, ACC.violet2);
+  }
   // low cloud bands
   for (let i = 0; i < 6; i++) {
     const y = R.int(8, 36), x = R.int(-20, SKY.w);
@@ -671,7 +699,7 @@ function paintReelDeck(g, R) {
   rect(g, x + 3, y + 35, w - 6, 16, C.umber2);
   rect(g, x + 3, y + 35, w - 6, 1, C.umber3);
   rect(g, x + 7, y + 38, 20, 11, C.ink);
-  capText(g, '404', x + 8, y + 40, { color: C.sand });
+  capText(g, '404', x + 8, y + 40, { color: ACC.teal3 });
   for (const kx of [x + 36, x + 50, x + 64]) {
     ellipse(g, kx, y + 43, 4, 4, C.ink); ellipse(g, kx, y + 43, 3, 3, C.umber3); px(g, kx - 1, y + 41, C.sand); px(g, kx, y + 40, C.ink);
   }
@@ -691,16 +719,16 @@ function paintRack(g) {
   box(g, x, y, w, h, C.umber1, C.umber2, C.umber0);
   // panel 1: indicator row
   box(g, x + 2, y + 3, w - 4, 9, C.umber2, C.umber3, C.umber1);
-  for (let k = 0; k < 5; k++) { rect(g, x + 6 + k * 7, y + 6, 3, 3, C.ink); px(g, x + 7 + k * 7, y + 7, k === 4 ? C.green0 : C.amber0); }
+  for (let k = 0; k < 5; k++) { rect(g, x + 6 + k * 7, y + 6, 3, 3, C.ink); px(g, x + 7 + k * 7, y + 7, k >= 3 ? ACC.teal1 : C.amber0); }
   // panel 2: VU meters (faces; needles are live)
   box(g, x + 2, y + 13, w - 4, 17, C.umber2, C.umber3, C.umber1);
   for (const m of VU) {
     rect(g, m.x - 1, m.y - 1, 20, 14, C.ink);
-    rect(g, m.x, m.y, 18, 12, C.sand);
-    dRect(g, m.x, m.y + 8, 18, 4, null, C.tan, 0.5);
+    rect(g, m.x, m.y, 18, 12, ACC.teal0);
+    dRect(g, m.x, m.y, 18, 4, null, ACC.teal1, 0.25);
     for (let k = 0; k <= 6; k++) {
       const a = -Math.PI / 2 - 0.9 + (k / 6) * 1.8;
-      px(g, Math.round(m.x + 9 + Math.cos(a) * 9), Math.round(m.y + 11 + Math.sin(a) * 9), k > 4 ? C.amber1 : C.umber1);
+      px(g, Math.round(m.x + 9 + Math.cos(a) * 9), Math.round(m.y + 11 + Math.sin(a) * 9), k > 4 ? C.amber2 : ACC.teal2);
     }
     rect(g, m.x + 8, m.y + 10, 3, 2, C.soot);
   }
@@ -709,7 +737,7 @@ function paintRack(g) {
   rect(g, ACTIVITY.x - 1, ACTIVITY.y - 1, 6, 6, C.ink);
   rect(g, ACTIVITY.x, ACTIVITY.y, 4, 4, C.amber0);
   capText(g, 'TX', x + 17, y + 34, { color: C.umber0 });
-  ellipse(g, x + 37, y + 37, 3, 3, C.ink); px(g, x + 37, y + 35, C.sand);
+  ellipse(g, x + 37, y + 37, 3, 3, ACC.teal1); ellipse(g, x + 37, y + 37, 2, 2, C.ink); px(g, x + 37, y + 35, ACC.teal3);
   // panel 4: vents + telegraph-style switch
   box(g, x + 2, y + 44, w - 4, 42, C.umber1, C.umber2, C.umber0);
   for (let k = 0; k < 7; k++) { rect(g, x + 6, y + 48 + k * 5, w - 12, 2, C.ink); rect(g, x + 6, y + 50 + k * 5, w - 12, 1, C.umber2); }
@@ -1124,6 +1152,7 @@ export function buildCorridorArt({ exit, loose, rugs = [] }) {
   paintDrips(g, R);
   paintWainscot(g, R);
   paintCeilingFront(g, R);
+  paintCoolShadows(g);
   paintFloor(g, R);
   paintCrawlspace(g, R);
 

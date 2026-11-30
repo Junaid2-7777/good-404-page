@@ -25,7 +25,7 @@ import { makeCanvas, rng, hash32, bayer, clamp, lerp, smooth, ease, px, rect, he
 import { drawText, CAP_TOP } from './font.js';
 import {
   buildCorridorArt, paintChalk, WORLD_W, H, DECK_Y, FLOOR_Y, UNDER_Y, GROUND_Y, BOARD_W,
-  LAMPS, DOOR, WIN, SKY, REELS, VU, ACTIVITY, ON_AIR, ANTENNA,
+  LAMPS, DOOR, WIN, SKY, REELS, VU, ACTIVITY, ON_AIR, ANTENNA, ACC,
 } from './corridor-art.js';
 
 /* ------------------------------------------------------------------ */
@@ -782,7 +782,7 @@ export function createCorridor(opts = {}) {
    */
   let vigFrames = null;
   function buildVignette(w) {
-    const dk = hexToRgb(C.void), mid = hexToRgb(C.ink), r0 = hexToRgb(C.red0);
+    const dk = hexToRgb(C.void), mid = hexToRgb(ACC.violet0), r0 = hexToRgb(C.red0); // cool indigo where the dark thins
     vigFrames = { w, frames: [null] };
     for (let k = 1; k <= 5; k++) {
       const lv = k / 5;
@@ -869,7 +869,7 @@ export function createCorridor(opts = {}) {
       VU.forEach((m, i) => {
         const a = -Math.PI / 2 - 0.9 + vu[i] * 1.8;
         const ox = m.x + 9 - cx, oy = m.y + 11;
-        for (let r = 2; r <= 9; r++) px(g, Math.round(ox + Math.cos(a) * r), Math.round(oy + Math.sin(a) * r), C.ink);
+        for (let r = 2; r <= 9; r++) px(g, Math.round(ox + Math.cos(a) * r), Math.round(oy + Math.sin(a) * r), ACC.teal3); // phosphor needle
       });
       if (s.on && s.source === 'radio') {
         rect(g, ACTIVITY.x - cx, ACTIVITY.y, 4, 4, C.amber4);
@@ -908,7 +908,7 @@ export function createCorridor(opts = {}) {
     // 6d. its eyes: faint red pinpoints in the gap above its head, when that gap is lit
     if (!caught && !sos) {
       const hx = lHead(), sx = Math.round(hx / BOARD_W) * BOARD_W;
-      const lit = LAMPS.some((lx) => Math.abs(lx - sx) < 60) && lampsOut <= 0;
+      const lit = LAMPS.some((lx) => Math.abs(lx - sx) < 66) && lampsOut <= 0; // inside a lamp cone
       const blink = !rm && (time % 3.1) < 0.14;
       if (lit && Math.abs(sx - hx) < 12 && vis(sx, sx) && !blink) {
         px(g, sx - cx, FLOOR_Y + 3, hunting() ? C.red3 : C.red2);
@@ -1106,6 +1106,7 @@ export function createCorridor(opts = {}) {
       listener: { x: Math.round(L.x), head: Math.round(lHead()), state: L.state, target: L.target === null ? null : Math.round(L.target), alert: +L.alert.toFixed(2), aware: +L.aware.toFixed(2), hunting: hunting(), speed: Math.round(L.speed), patrol: Math.round(L.patrol) },
       camX: Math.round(camX), loose: looseIdx.map((i) => i * BOARD_W), rugs: rugs.map((r) => [r.x0, r.x1]), decoys: decoys.map((d) => (d.taken ? -d.x : d.x)), carried,
       checkpoint, caught: !!caught, exiting: !!exiting, sos: !!sos, lock: lock && { ...lock },
+      intro: !!intro, dread: dread && { kind: dread.kind, x: dread.x, t: +dread.t.toFixed(2) }, dreadNext: +dreadNext.toFixed(1), lamps: lampLv.map((v) => +v.toFixed(2)),
     };
   }
 
