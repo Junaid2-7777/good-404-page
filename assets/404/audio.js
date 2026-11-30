@@ -40,10 +40,17 @@ const LV = {
   door: 0.9,
   caught: 0.55,
   ui: 0.28,
+  clink: 0.4, // small metal part on wood
+  whoosh: 0.45, // quick throw/flick swish
+  lockClick: 0.7, // brass tumbler
+  lockWrong: 0.75, // handle rattle (meant to be the loudest prop)
+  lockOpen: 0.62, // latch release + thunk
+  heart: 0.21, // heartbeat bus gain at level 1
 };
 // Measured at the output (tools/preview/audio.html, Chrome), peak dBFS:
 // knock −13, creak −15 (loud −11), step −20 (masked −28), door −18, caught −13,
-// breaker −12, UI −24. RMS: radio keyed −27, crawl(1) −34, ambience −42.
+// breaker −12, UI −24, clink −16, whoosh −26, lock click −20 / wrong −12 /
+// open −14, heartbeat(1) −24. RMS: radio keyed −27, crawl(1) −34, ambience −42.
 // 60 overlapping one-shots stay under −10 dBFS thanks to the limiter.
 
 // Gain that brings narrow band-passed sources (|H| peaks at 0 dB, but only a
@@ -73,9 +80,12 @@ export function createAudio() {
   let keyer = null;
   let crawler = null;
   let amb = null;
+  let heart = null; // heartbeat bus (GainNode); beats are one-shots routed into it
 
-  const want = { scene: 'off', crawl: 0, tx: false, key: false }; // requested state
+  const want = { scene: 'off', crawl: 0, tx: false, key: false, heart: 0 }; // requested state
   const timers = new Set(); // ambience drip/tick timeouts
+  let heartTimer = 0; // heartbeat look-ahead scheduler
+  let heartNext = 0; // context time of the next lub
   const active = new Set(); // one-shots still sounding
 
   /* ---------------------------------------------------------------- */
@@ -397,6 +407,8 @@ export function createAudio() {
       keyer = buildKey();
       crawler = buildCrawl();
       amb = buildAmbience();
+      heart = gainNode(0);
+      heart.connect(master);
       // iOS unlock: start a 1-sample silent buffer inside the gesture.
       const s = ctx.createBufferSource();
       s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
@@ -413,7 +425,7 @@ export function createAudio() {
   function teardown() {
     const c = ctx;
     ctx = null;
-    master = roomIn = buf = radio = keyer = crawler = amb = null;
+    master = roomIn = buf = radio = keyer = crawler = amb = heart = null;
     active.clear();
     applied = null;
     if (c) {
@@ -431,15 +443,16 @@ export function createAudio() {
 
   /**
    * A one-shot voice: every node it creates is disconnected when its last
-   * source ends. `wet` = send into the room reverb.
+   * source ends. `wet` = send into the room reverb; `at` = start time (default:
+   * now); `dest` = where it plays (default: master).
    */
-  function shot(wet = 0) {
-    const t = ctx.currentTime + 0.005; // a hair of lookahead keeps attacks whole
+  function shot(wet = 0, at = 0, dest = master) {
+    const t = Math.max(at, ctx.currentTime + 0.005); // a hair of lookahead keeps attacks whole
     const nodes = [];
     const srcs = [];
     let live = 0;
     const out = gainNode(1);
-    out.connect(master);
+    out.connect(dest);
     nodes.push(out);
     if (wet > 0) nodes.push(send(out, wet));
 
@@ -557,6 +570,55 @@ export function createAudio() {
     chain(s.noise(buf.pink, t, end), bp, slip, g, dest);
   }
 
+  /**
+   * Metallic strike: inharmonic partials [ratio, amp, tau] above `f`, each
+   * slightly detuned per call, plus a contact click at `clickF`.
+   */
+  function metal(s, dest, t, f, partials, peak, clickF, clickAmp) {
+    for (const [ratio, amp, tau] of partials) {
+      ping(s, dest, 'sine', t, f * ratio * jit(1, 0.03), f * ratio, 0, peak * amp, 0.0005, tau);
+    }
+    burst(s, dest, buf.white, t, 'bandpass', clickF, 1.5, peak * clickAmp, 0.0003, 0.0018);
+  }
+
+  /** One low heart thump (lub or dub) at `t`, `a` = relative strength. */
+  function thump(s, t, a) {
+    ping(s, s.out, 'sine', t, 58, 41, 0.08, a, 0.008, 0.06);
+    ping(s, s.out, 'sine', t, 116, 84, 0.06, a * 0.45, 0.006, 0.04); // audible on small speakers
+    burst(s, s.out, buf.pink, t, 'lowpass', 260, 0.7, a * 0.8, 0.006, 0.03);
+  }
+
+  // Heartbeat: a look-ahead scheduler places lub-dub pairs on the context
+  // clock ~0.25 s ahead; the bus gain carries the (smoothed) level.
+  function heartTick() {
+    heartTimer = 0;
+    if (!enabled || want.heart <= 0) return;
+    const now = ctx.currentTime;
+    if (heartNext < now + 0.02) heartNext = now + 0.05;
+    while (heartNext < now + 0.25) {
+      const period = 60 / (60 + 50 * want.heart); // 60 → 110 bpm
+      const s = shot(0, heartNext, heart);
+      thump(s, s.t, 1); // lub
+      thump(s, s.t + 0.12 + 0.18 * period, 0.7); // dub
+      heartNext += period;
+    }
+    heartTimer = setTimeout(heartTick, 120);
+  }
+
+  function stopHeart() {
+    if (heartTimer) clearTimeout(heartTimer);
+    heartTimer = 0;
+  }
+
+  function setHeart(level) {
+    glide(heart.gain, LV.heart * level, 0.35);
+    if (level > 0) {
+      if (!heartTimer) heartTick();
+    } else {
+      stopHeart(); // beats already queued fade out with the bus
+    }
+  }
+
   /* ---------------------------------------------------------------- */
   /* ambience                                                          */
   /* ---------------------------------------------------------------- */
@@ -664,12 +726,13 @@ export function createAudio() {
     setCrawl(want.crawl);
     if (want.tx) setTx(true);
     if (want.key) gate(keyer.gate.gain, true, 0.0015, 0.004, 10);
+    setHeart(want.heart);
   }
 
   /** Called once the master has faded out: zero voices, stop one-shots. */
   function hush() {
     const t = ctx.currentTime;
-    for (const p of [radio.gate.gain, keyer.gate.gain, crawler.lvl.gain]) {
+    for (const p of [radio.gate.gain, keyer.gate.gain, crawler.lvl.gain, heart.gain]) {
       p.cancelScheduledValues(t);
       p.setValueAtTime(0, t);
     }
@@ -699,6 +762,7 @@ export function createAudio() {
         enabled = false;
         applied = null;
         stopTimers();
+        stopHeart();
         glide(master.gain, 0, 0.02);
         return new Promise((resolve) => {
           setTimeout(() => {
@@ -733,6 +797,7 @@ export function createAudio() {
             enabled = false;
             applied = null;
             stopTimers();
+            stopHeart();
           }
           return false;
         },
@@ -947,6 +1012,92 @@ export function createAudio() {
       burst(s, s.out, buf.white, s.t, 'bandpass', down ? 2600 : 3400, 1.5, LV.keyClick * (down ? 1 : 0.6), 0.0005, 0.003);
     },
 
+    /** Small metal object (bolt, bottle cap) landing on wood and bouncing. */
+    clink() {
+      if (!enabled) return;
+      const s = shot(0.2);
+      const t = s.t;
+      const v = LV.clink * jit(1, 0.12);
+      const f = rnd(2000, 2500);
+      // bright, very short inharmonic ring (~2–5 kHz)
+      const partials = [[1, 0.5, 0.03], [1.36, 0.38, 0.022], [1.74, 0.3, 0.016], [2.09, 0.2, 0.011]];
+      const wood = (tb, a) => {
+        ping(s, s.out, 'sine', tb, 260 * jit(1, 0.1), 220, 0.02, v * 0.45 * a, 0.001, 0.014);
+        ping(s, s.out, 'sine', tb, 540 * jit(1, 0.1), 500, 0.015, v * 0.25 * a, 0.001, 0.008);
+      };
+      metal(s, s.out, t, f, partials, v, 5200, 1.2);
+      wood(t, 1);
+      // one or two smaller bounces, quicker each time
+      let tb = t + rnd(0.07, 0.11);
+      metal(s, s.out, tb, f * jit(1, 0.02), partials, v * 0.45, 5200, 1);
+      wood(tb, 0.5);
+      if (Math.random() < 0.7) {
+        tb += rnd(0.035, 0.055);
+        metal(s, s.out, tb, f * jit(1, 0.02), partials, v * 0.2, 5200, 0.8);
+      }
+    },
+
+    /** A quick soft flick/throw: ~120 ms band-passed noise swish. */
+    whoosh() {
+      if (!enabled) return;
+      const s = shot(0.1);
+      const t = s.t;
+      const dur = jit(0.12, 0.15);
+      const v = LV.whoosh * jit(1, 0.15);
+      const bp = s.filter('bandpass', 450, 1.1);
+      bp.frequency.setValueAtTime(jit(450, 0.2), t);
+      bp.frequency.exponentialRampToValueAtTime(jit(2400, 0.2), t + dur * 0.6);
+      bp.frequency.exponentialRampToValueAtTime(1500, t + dur);
+      const g = s.gain(0);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + dur * 0.45);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      chain(s.noise(buf.white, t, t + dur + 0.02), bp, g, s.out);
+    },
+
+    /**
+     * Lock sounds: 'click' brass tumbler, 'wrong' handle rattle (3–4 knocks
+     * over ~350 ms), 'open' heavy latch release + low thunk.
+     */
+    lock(kind = 'click') {
+      if (!enabled) return;
+      const s = shot(0.2);
+      const t = s.t;
+      if (kind === 'wrong') {
+        const v = LV.lockWrong * jit(1, 0.08);
+        const f = rnd(780, 880);
+        const partials = [[1, 0.5, 0.05], [1.58, 0.4, 0.035], [2.31, 0.3, 0.025], [3.17, 0.2, 0.018], [4.1, 0.12, 0.012]];
+        const hits = [[0, 1], [rnd(0.08, 0.1), 0.75], [rnd(0.17, 0.2), 0.9], [rnd(0.27, 0.31), 0.55]];
+        if (Math.random() < 0.3) hits.pop(); // sometimes only three
+        for (const [dt, a] of hits) {
+          const th = t + dt;
+          metal(s, s.out, th, f * jit(1, 0.04), partials, v * a, 2500, 1.4);
+          ping(s, s.out, 'sine', th, 140, 100, 0.04, v * 0.55 * a, 0.002, 0.04); // the door shakes
+        }
+      } else if (kind === 'open') {
+        const v = LV.lockOpen * jit(1, 0.06);
+        metal(s, s.out, t, rnd(620, 700), [[1, 0.45, 0.04], [1.7, 0.35, 0.03], [2.6, 0.25, 0.02], [3.9, 0.15, 0.012]], v, 1800, 1.5);
+        const tt = t + 0.05; // bolt drops home
+        ping(s, s.out, 'sine', tt, 110, 65, 0.08, v, 0.003, 0.07);
+        ping(s, s.out, 'sine', tt, 230, 180, 0.04, v * 0.4, 0.002, 0.03);
+        burst(s, s.out, buf.pink, tt, 'lowpass', 400, 0.7, v * 0.9, 0.002, 0.02);
+      } else {
+        const v = LV.lockClick * jit(1, 0.1);
+        burst(s, s.out, buf.white, t, 'bandpass', jit(4200, 0.1), 2.5, v * 1.5, 0.0003, 0.0018);
+        ping(s, s.out, 'sine', t, jit(3300, 0.05), 3300, 0, v * 0.3, 0.0005, 0.006);
+        burst(s, s.out, buf.white, t + jit(0.012, 0.2), 'bandpass', jit(3600, 0.1), 2.5, v * 0.8, 0.0003, 0.0015); // pin settles
+      }
+    },
+
+    /** Continuous low lub-dub; level 0..1 sets gain (smoothed) and 60→110 bpm. 0 stops it. */
+    heartbeat(level) {
+      level = Math.max(0, Math.min(1, Number(level) || 0));
+      if (Math.abs(level - want.heart) < 0.005 && (level > 0 || want.heart === 0)) return;
+      want.heart = level;
+      if (!enabled) return;
+      setHeart(level);
+    },
+
     /** Background bed for a scene: 'map' | 'corridor' | 'off'. */
     ambience(scene) {
       scene = scene === 'map' || scene === 'corridor' ? scene : 'off';
@@ -962,6 +1113,7 @@ export function createAudio() {
       enabled = false;
       gen++;
       stopTimers();
+      stopHeart();
       teardown();
     },
   };
