@@ -66,6 +66,7 @@
     </header>
 
     <main id="main" tabindex="-1">
+      <div class="stage-area" id="stage-area">
       <div class="stage-wrap" id="stage-wrap">
         <canvas class="stage" id="stage" width="640" height="300" role="img" aria-label="Evacuation map of Station 404. The corridors spell 404."></canvas>
 
@@ -79,6 +80,7 @@
 
         <p class="stage-caption" id="stage-caption" aria-hidden="true" hidden></p>
         <p class="stage-toast" id="stage-toast" aria-hidden="true"></p>
+      </div>
       </div>
 
       <!-- Map: also the no-JS / pre-load content -->
@@ -173,7 +175,7 @@
     <div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <noscript><style>.stage-wrap,#find-way,.foot{display:none!important}</style></noscript>
+  <noscript><style>.stage-area,#find-way,.foot{display:none!important}</style></noscript>
   <script type="module" src="/assets/404/app.js"></script>
 </body>
 </html>

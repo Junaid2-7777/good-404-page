@@ -67,15 +67,15 @@ const EXTRA = {
   en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close',
     rug: 'A rug. Your steps make no sound here.', pickup: 'You pocket a rusty bolt. Throw it (E) to lure it away.', thrown: 'Clink. It turns toward the sound.',
     lock: 'The door is locked. Key {letter} {code} — or type {letter}.', lockWrong: 'Wrong code. The handle rattles…', lockOpen: 'The lock gives.',
-    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
+    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', soundHint: 'Sound on. Press M (or the speaker) to mute.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
   hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें',
     rug: 'दरी। यहाँ क़दमों की आवाज़ नहीं होती।', pickup: 'आपने एक ज़ंग लगा बोल्ट उठाया। उसे भटकाने के लिए फेंकें (E)।', thrown: 'खनक। वह आवाज़ की ओर मुड़ता है।',
     lock: 'दरवाज़ा बंद है। {letter} {code} टैप करें — या {letter} टाइप करें।', lockWrong: 'ग़लत कोड। हैंडल खड़खड़ाया…', lockOpen: 'ताला खुल गया।',
-    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
+    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', soundHint: 'आवाज़ चालू है। म्यूट करने के लिए M (या स्पीकर) दबाएँ।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
   es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar',
     rug: 'Una alfombra. Aquí tus pasos no suenan.', pickup: 'Te guardas un perno oxidado. Lánzalo (E) para despistarlo.', thrown: 'Clinc. Se gira hacia el sonido.',
     lock: 'La puerta está cerrada. Teclea {letter} {code} — o escribe {letter}.', lockWrong: 'Código incorrecto. El picaporte traquetea…', lockOpen: 'La cerradura cede.',
-    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
+    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', soundHint: 'Sonido activado. Pulsa M (o el altavoz) para silenciar.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
 };
 const tx = (key, params) => {
   const table = EXTRA[getLang()] || EXTRA.en;
@@ -336,7 +336,18 @@ function setScene(name) {
   if (name !== 'corridor' && S.audio && S.audio.heartbeat) S.audio.heartbeat(0);
   root.dataset.scene = name;
   const panel = name === 'loading' ? 'map' : name;
+  const was = S.panel;
   for (const [k, p] of Object.entries(el.panels)) p.hidden = k !== panel;
+  // Animate a section in when it replaces another one (not on first paint: that text is already readable).
+  if (was && was !== panel && !S.reduced) {
+    const p = el.panels[panel];
+    p.classList.remove('is-entering');
+    void p.offsetWidth;
+    p.classList.add('is-entering');
+    clearTimeout(S.enterTimer);
+    S.enterTimer = setTimeout(() => p.classList.remove('is-entering'), 900);
+  }
+  S.panel = panel;
   el.meter.hidden = name !== 'corridor';
   el.hudPath.textContent = name === 'corridor' ? signal.path : '';
   el.stage.setAttribute('aria-label', name === 'corridor' ? t('corridorLabel') : t('mapLabel'));
@@ -356,8 +367,10 @@ function setScene(name) {
 function setStageAspect() {
   let w = 640, h = 300;
   if (S.scene === 'corridor' && S.corridor) {
-    const portrait = innerWidth < 720 && innerHeight > innerWidth;
-    S.corridor.resize(portrait ? 1.2 : 16 / 9);
+    // Fill the free space: the corridor's view widens or narrows to the area's shape.
+    const area = document.getElementById('stage-area').getBoundingClientRect();
+    const fit = area.height > 0 ? area.width / area.height : 16 / 9;
+    S.corridor.resize(Math.max(1.2, Math.min(16 / 9, fit)));
     w = S.corridor.width; h = S.corridor.height;
   } else if (S.map) {
     w = S.map.width; h = S.map.height;
@@ -384,11 +397,13 @@ function sizeStage() {
 async function findWay() {
   if (S.cutting) return;
   if (!S.ready) {
+    soundOnPlay();
     S.pendingFind = true;
     el.findWay.setAttribute('aria-busy', 'true');
     say(t('loadingTuning'), { toast: false });
     return;
   }
+  soundOnPlay();
   S.audio && S.audio.ui('select');
   const exits = exitList();
   if (exits.length === 1) return enterCorridor(HOME_EXIT); // no convincing match → walk home now
@@ -803,6 +818,8 @@ addEventListener('keydown', (e) => {
   if (isTyping(target)) return;
 
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) typed(e.key);
+  const lockOpen = S.scene === 'corridor' && S.corridor && S.corridor.getHud && S.corridor.getHud().lock && !S.corridor.getHud().lock.open;
+  if ((e.key === 'm' || e.key === 'M') && !e.repeat && !lockOpen) { setSound(!(S.audio && S.audio.enabled)); return; }
 
   if (S.scene === 'corridor' && S.corridor) {
     const h = S.corridor.getHud ? S.corridor.getHud() : {};
@@ -900,16 +917,36 @@ el.slow.addEventListener('click', () => {
 /* sound + language                                                    */
 /* ------------------------------------------------------------------ */
 
-el.sound.addEventListener('click', async () => {
+/* ------------------------------------------------------------------ */
+/* sound: silent on arrival; "Find your way back" (a click) turns it on */
+/* unless the visitor has chosen silence before. M toggles anytime.     */
+/* ------------------------------------------------------------------ */
+
+const MUTE_KEY = '404-muted';
+const prefersSilence = () => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } };
+
+async function setSound(on, { remember = true } = {}) {
   if (!S.audio) {
     try { S.audio = (await import('./audio.js')).createAudio(); } catch { return; }
   }
-  const on = !S.audio.enabled;
   await S.audio.setEnabled(on);
   el.sound.setAttribute('aria-pressed', String(S.audio.enabled));
   el.sound.setAttribute('aria-label', S.audio.enabled ? t('soundOn') : t('soundOff'));
-  if (S.audio.enabled) S.audio.ambience(S.scene === 'corridor' ? 'corridor' : 'map');
-});
+  el.sound.classList.toggle('is-on', S.audio.enabled);
+  if (S.audio.enabled) S.audio.ambience(S.scene === 'corridor' ? 'corridor' : S.scene === 'cut' ? 'off' : 'map');
+  if (remember) { try { localStorage.setItem(MUTE_KEY, S.audio.enabled ? '0' : '1'); } catch { /* private mode */ } }
+}
+
+el.sound.addEventListener('click', () => setSound(!(S.audio && S.audio.enabled)));
+
+/** Called from the click on "Find your way back": that gesture is what lets sound start. */
+function soundOnPlay() {
+  if (S.audio && S.audio.enabled) return;
+  if (prefersSilence()) return;
+  setSound(true, { remember: false }).then(() => {
+    if (S.audio && S.audio.enabled) say(tx('soundHint'), { key: 'soundHint' });
+  });
+}
 
 el.lang.addEventListener('click', () => {
   const i = LANGS.findIndex((l) => l.code === getLang());

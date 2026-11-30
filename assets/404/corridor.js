@@ -21,7 +21,7 @@
 // Gameplay reads only the `sample` passed to update(); the timeline is kept for reference.
 
 import { C } from './palette.js';
-import { makeCanvas, rng, hash32, bayer, clamp, lerp, smooth, px, rect, hexToRgb } from './pixel.js';
+import { makeCanvas, rng, hash32, bayer, clamp, lerp, smooth, ease, px, rect, hexToRgb } from './pixel.js';
 import { drawText, CAP_TOP } from './font.js';
 import {
   buildCorridorArt, paintChalk, WORLD_W, H, DECK_Y, FLOOR_Y, UNDER_Y, GROUND_Y, BOARD_W,
@@ -72,6 +72,10 @@ export const TUNING = {
   throwRange: 130,     // px
   throwTime: 0.62,     // s in the air
   exitDelay: 0.9,      // s from the door opening to onExit()
+  introHold: 1.2,      // s the opening shot lingers on the listener
+  introGlide: 1.0,     // s to glide back to the visitor
+  dreadMin: 12,        // s between ambient omens (seeded in [min, max])
+  dreadMax: 20,
   exitDelayReduced: 0.15,
 };
 
@@ -214,12 +218,21 @@ export function createCorridor(opts = {}) {
   let reelAngle = 0, reelSpeed = 0;
   const vu = VU.map(() => 0);
   let doorOpen = 0;
-  let vig = 0;                   // danger vignette level 0..1
+  let vig = 0;                   // encroaching-dark vignette level 0..1
   const spillCache = [];
+
+  // dread: small seeded omens far from the visitor (cosmetic only)
+  const dreadR = rng((seed ^ 0xd7ead) >>> 0);
+  let dreadNext = TUNING.dreadMin + dreadR() * (TUNING.dreadMax - TUNING.dreadMin);
+  let dread = null;              // { kind: 'fingers'|'press', x, i, t, T }
+  let trickle = 0;               // dust trickling from the boards above the listener
+  let bowTick = 0;               // the plank under the visitor ticking while it listens right below
+  // opening shot: start on the listener, then glide to the visitor (skipped by input / reduced motion)
+  let intro = reduced() ? null : { t: 0, turned: false };
 
   /* ---------------- helpers ---------------- */
   const hunting = () => L.aware >= TUNING.huntAt && !exiting;
-  const listenerPose = () => ({ state: L.state, phase: L.phase, facing: L.facing, alert: L.alert, t: time });
+  const listenerPose = () => ({ state: L.state, phase: L.phase, facing: L.facing, alert: L.alert, hunting: hunting(), t: time });
   const lHead = () => headX(L.x, listenerPose());
   const boardAt = (x) => Math.floor(x / BOARD_W);
   const onRug = (x) => rugs.some((r) => x >= r.x0 && x < r.x1);
@@ -332,6 +345,7 @@ export function createCorridor(opts = {}) {
   /* ---------------- decoys ---------------- */
   /** Flick a bolt ~130 px in the facing direction (backward if the last move was back). */
   function throwDecoy() {
+    skipIntro();
     if (!carried || caught || exiting || sos) return false;
     carried--;
     const dir = player.lastDir || 1;
@@ -395,6 +409,7 @@ export function createCorridor(opts = {}) {
 
   /** A Morse symbol from the telegraph key ('.' or '-'). Returns true if the lock took it. */
   function keyed(symbol) {
+    skipIntro();
     if (!lockActive()) return false;
     const sym = symbol === '-' || symbol === 'dash' ? '-' : '.';
     const next = lock.entered + sym;
@@ -407,6 +422,7 @@ export function createCorridor(opts = {}) {
 
   /** A typed letter (accessible alternative to keying the code). */
   function letterTyped(ch) {
+    skipIntro();
     if (!lockActive()) return false;
     if (String(ch).toUpperCase() === lock.letter) unlock();
     else rattleDoor(String(ch).toUpperCase());
@@ -437,6 +453,23 @@ export function createCorridor(opts = {}) {
     const rm = reduced();
 
     if (!reached.has(0)) { reached.add(0); announce('checkpoint', { index: 0 }); }
+
+    // --- opening shot: any input skips it; movement waits until it is over ---
+    if (intro) {
+      if (rm || exiting || caught) intro = null;
+      else if (input.left || input.right) { skipIntro(); input = {}; }
+      else {
+        intro.t += dt;
+        if (!intro.turned && intro.t > TUNING.introHold * 0.55) {
+          // it slowly turns its head toward the visitor
+          intro.turned = true;
+          face(Math.sign(player.x - lHead()) || -1);
+          L.patrol = L.x;
+        }
+        if (intro.t >= TUNING.introHold + TUNING.introGlide) intro = null;
+        else input = {};
+      }
+    }
 
     // --- player ---
     if (exiting) {
@@ -616,14 +649,35 @@ export function createCorridor(opts = {}) {
     lampsOut = Math.max(0, lampsOut - dt);
 
     // lamps: brighten with the signal level, occasional dip while quiet
+    const hunt = hunting();
     for (let i = 0; i < LAMPS.length; i++) {
-      if (rm) { lampLv[i] = 0.75; continue; }
+      if (rm) { lampLv[i] = hunt ? 0.56 : 0.75; continue; } // dimmer while it hunts, never flickering
       if (lampDip[i] > 0) lampDip[i] -= dt;
-      else if (!s.masked && fx() < dt * 0.25) lampDip[i] = fx.range(0.05, 0.14);
-      const target = (lampDip[i] > 0 ? 0.42 : 0.55) + 0.45 * (s.level || 0);
+      else if ((!s.masked && fx() < dt * 0.25) || (hunt && fx() < dt * 2.4)) lampDip[i] = fx.range(0.05, hunt ? 0.2 : 0.14);
+      // while it hunts the lamps sag and stutter (a dip drops below 0.4 = briefly out)
+      const target = (lampDip[i] > 0 ? (hunt ? 0.3 : 0.42) : (hunt ? 0.48 : 0.55)) + (hunt ? 0.25 : 0.45) * (s.level || 0);
       const k = target > lampLv[i] ? 16 : 4;
       lampLv[i] += (target - lampLv[i]) * Math.min(1, dt * k);
     }
+    // dust trickles from the boards above wherever it is, more as it grows aware
+    if (!rm && !caught && L.aware > 0.4) {
+      trickle -= dt;
+      if (trickle <= 0) {
+        trickle = fx.range(0.06, 0.22) * (TUNING.awareMax / (L.aware + 0.5));
+        dust.push({ x: lHead() + fx.range(-14, 14), y: UNDER_Y + 1, vx: fx.range(-1, 1), vy: fx.range(2, 8), life: fx.range(1, 1.8), g: 34, col: fx.pick([C.umber2, C.umber3, C.tan]) });
+      }
+    }
+    // directly beneath the visitor in the silence: the plank bows and ticks
+    if (bowing() && !rm) {
+      bowTick -= dt;
+      if (bowTick <= 0) {
+        bowTick = 0.45;
+        sfx('tick');
+        dust.push({ x: Math.floor(player.x / BOARD_W) * BOARD_W + fx.int(0, 1) * BOARD_W, y: UNDER_Y + 1, vx: 0, vy: 4, life: 1, g: 30, col: C.tan });
+      }
+    } else bowTick = 0;
+    updateDread(dt, rm);
+
     // reels spin while the transmitter keys; needles follow the level
     const spinning = s.on || (s.masked && s.source === 'radio');
     reelSpeed += ((spinning ? 16 : 0) - reelSpeed) * Math.min(1, dt * (spinning ? 8 : 2.5));
@@ -640,8 +694,47 @@ export function createCorridor(opts = {}) {
   }
   function snapCamera() { camX = camTarget(); }
   function updateCamera(dt) {
+    if (intro) {
+      // hold on the listener, then ease back to the visitor
+      const onIt = clamp(lHead() - width * 0.5, 0, WORLD_W - width);
+      const u = ease.inOutCubic(clamp((intro.t - TUNING.introHold) / TUNING.introGlide, 0, 1));
+      camX = lerp(onIt, camTarget(), u);
+      return;
+    }
     camX += (camTarget() - camX) * Math.min(1, dt * 3.2);
     camX = clamp(camX, 0, WORLD_W - width);
+  }
+
+  /** Cut the opening shot short (any input does this). */
+  function skipIntro() {
+    if (!intro) return;
+    intro = null;
+    snapCamera();
+  }
+
+  /** It is right under the visitor and the station is quiet. */
+  function bowing() {
+    const s = last;
+    return !!(s && !s.masked && !caught && !exiting && !intro && Math.abs(lHead() - player.x) < 16);
+  }
+
+  /** Every 12–20 s (seeded) something small happens far from the visitor. Cosmetic only. */
+  function updateDread(dt, rm) {
+    if (dread) { dread.t += dt; if (dread.t >= dread.T) dread = null; return; }
+    if (caught || exiting || intro || sos) return;
+    dreadNext -= dt;
+    if (dreadNext > 0) return;
+    dreadNext = TUNING.dreadMin + dreadR() * (TUNING.dreadMax - TUNING.dreadMin);
+    const cx = Math.round(camX), dir = player.lastDir || 1;
+    const spot = (sign) => clamp(player.x + sign * (150 + dreadR() * 110), cx + 18, cx + width - 18);
+    let x = spot(dir);
+    if (Math.abs(x - player.x) < 120) x = spot(-dir);
+    if (Math.abs(x - player.x) < 120) { dreadNext = 3; return; } // nowhere far enough on screen: soon
+    let i = Math.round(x / BOARD_W);
+    if (looseSet.has(i) || looseSet.has(i - 1)) i += 2;
+    const kind = dreadR() < 0.5 ? 'fingers' : 'press';
+    dread = { kind, i, x: i * BOARD_W, t: 0, T: kind === 'fingers' ? 3 : 1.6 };
+    if (kind === 'press' && !rm) for (let k = 0; k < 3; k++) dust.push({ x: dread.x + fx.range(2, 22), y: UNDER_Y + 1, vx: 0, vy: fx.range(2, 6), life: 1.2, g: 30, col: C.umber3 });
   }
 
   /* ---------------- render caches ---------------- */
@@ -682,26 +775,33 @@ export function createCorridor(opts = {}) {
     return c;
   }
 
-  /** Red dithered danger frames at the scene edges, 5 strengths, built per width. */
+  /**
+   * Encroaching darkness at the scene edges, 5 strengths, built per width: dithered
+   * void that creeps inward as awareness rises, with a faint red fringe at its
+   * inner edge in the strongest (hunting) frames.
+   */
   let vigFrames = null;
   function buildVignette(w) {
-    const r0 = hexToRgb(C.red0), r1 = hexToRgb(C.red1);
+    const dk = hexToRgb(C.void), mid = hexToRgb(C.ink), r0 = hexToRgb(C.red0);
     vigFrames = { w, frames: [null] };
     for (let k = 1; k <= 5; k++) {
       const lv = k / 5;
       const { c, g } = makeCanvas(w, H);
       const img = g.createImageData(w, H);
       const d = img.data;
-      const m = 16 + 46 * lv;
+      const m = 20 + 70 * lv;
       for (let y = 0; y < H; y++) {
-        const ey = Math.max(0, 1 - Math.min(y, H - 1 - y) / (m * 0.75));
+        const ey = Math.max(0, 1 - Math.min(y, H - 1 - y) / (m * 0.7));
         for (let x = 0; x < w; x++) {
           const ex = Math.max(0, 1 - Math.min(x, w - 1 - x) / m);
           const v = Math.max(ex, ey);
           if (v <= 0) continue;
-          const a = v * v * (0.22 + 0.5 * lv);
-          if (bayer(x, y) >= a) continue;
-          const col = v > 0.7 && lv > 0.5 ? r1 : r0;
+          const a = Math.pow(v, 1.6) * (0.3 + 0.65 * lv);
+          const b = bayer(x, y);
+          let col = null;
+          if (b < a) col = v > 0.55 ? dk : mid;
+          else if (lv >= 0.6 && v > 0.15 && v < 0.5 && b < a + 0.12) col = r0; // red fringe where the dark begins
+          if (!col) continue;
           const o = (y * w + x) * 4;
           d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
         }
@@ -747,7 +847,7 @@ export function createCorridor(opts = {}) {
     art.cones.forEach((cone, i) => {
       if (!vis(cone.x, cone.x + 150)) return;
       const bx = cone.lx - cx;
-      if (dead) { rect(g, bx - 2, 43, 5, 2, C.umber1); return; }
+      if (dead || lampLv[i] < 0.4) { rect(g, bx - 2, 43, 5, 2, C.umber1); return; } // out (stutter)
       const f = lampFrame(i);
       g.drawImage(cone.frames[f], cone.x - cx, cone.y);
       rect(g, bx - 2, 43, 5, 2, bulbColor(f));
@@ -797,6 +897,23 @@ export function createCorridor(opts = {}) {
       const wob = dips.has(lb.i) ? 1 : 0;
       if (on) g.drawImage(lb.flat, lb.x - cx, DECK_Y + 1 + wob);
       else g.drawImage(lb.raised, lb.x - cx, DECK_Y - 3 + wob);
+    }
+
+    // 6b. the plank under the visitor bows while it listens right beneath
+    if (bowing() && !onRug(player.x)) drawBoardShift(g, boardAt(player.x), cx, 1);
+
+    // 6c. omens: a board pressed from below, or fingertips through a far gap
+    if (dread && vis(dread.x - 30, dread.x + 30)) drawDread(g, cx, rm);
+
+    // 6d. its eyes: faint red pinpoints in the gap above its head, when that gap is lit
+    if (!caught && !sos) {
+      const hx = lHead(), sx = Math.round(hx / BOARD_W) * BOARD_W;
+      const lit = LAMPS.some((lx) => Math.abs(lx - sx) < 60) && lampsOut <= 0;
+      const blink = !rm && (time % 3.1) < 0.14;
+      if (lit && Math.abs(sx - hx) < 12 && vis(sx, sx) && !blink) {
+        px(g, sx - cx, FLOOR_Y + 3, hunting() ? C.red3 : C.red2);
+        px(g, sx - cx, FLOOR_Y + 5, hunting() ? C.red2 : C.red1);
+      }
     }
 
     // 7. bolts lying on the boards, with a glint so they can be found
@@ -869,6 +986,28 @@ export function createCorridor(opts = {}) {
       if (k > 0.4) for (let i = 0; i < 2; i++) rect(g, 0, (fx() * H) | 0, W, 1, C.pale1);
     }
     g.restore();
+  }
+
+  /** A board pressed up from below, or pale fingertips rising through a gap and slowly withdrawing. */
+  function drawDread(g, cx, rm) {
+    const d = dread;
+    if (d.kind === 'press') {
+      if (d.t > 0.15 && d.t < 1.35) drawBoardShift(g, d.i, cx, -1);
+      return;
+    }
+    // fingers: rise 0.7 s, hold 0.8 s, withdraw 1.5 s (a cut in and out with reduced motion)
+    let k;
+    if (rm) k = d.t < 1.5 ? 1 : 0;
+    else k = d.t < 0.7 ? d.t / 0.7 : d.t < 1.5 ? 1 : 1 - (d.t - 1.5) / 1.5;
+    const h = Math.round(clamp(k, 0, 1) * 5);
+    if (!h) return;
+    const sx = d.x - cx, base = FLOOR_Y - 2;
+    [[-2, h - 1], [0, h], [2, h - 1], [4, h - 2]].forEach(([ox, fh]) => {
+      if (fh <= 0) return;
+      rect(g, sx + ox, base - fh + 1, 1, fh, C.pale2);
+      px(g, sx + ox, base - fh, C.pale4);      // nail
+      px(g, sx + ox + 1, base - fh + 2, C.pale0); // knuckle shadow
+    });
   }
 
   function drawBoardShift(g, i, cx, dy) {
@@ -949,6 +1088,7 @@ export function createCorridor(opts = {}) {
       aware: clamp(L.aware / TUNING.awareMax, 0, 1),
       hunting: hunting(),
       atDoor: here,
+      intro: !!intro,
       lock: lock && (here || lock.open) ? { letter: lock.letter, code: lock.code, entered: lock.entered, open: lock.open } : null,
     };
   }
@@ -979,7 +1119,7 @@ export function createCorridor(opts = {}) {
     height: H,
     get width() { return width; },
     resize, update, render, getHud, secretAnswer, setNotes, setTimeline,
-    throwDecoy, keyed, letterTyped, debug,
+    throwDecoy, keyed, letterTyped, skipIntro, debug,
     get timeline() { return currentTimeline(); },
   };
 }

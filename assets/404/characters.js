@@ -528,9 +528,12 @@ const LM = {
   hair: { ramp: [C.ink, C.ink2, C.soot, C.umber0], base: 1, noise: 0.3 },
 };
 
-const L_UPPER = 22, L_FORE = 25;
+const L_UPPER = 24, L_FORE = 30;   // too long for a person: the elbows ride up like a spider's knees
 // Head geometry in head space (x toward the face, y toward the crown).
 const HEAD = { skullR: [6, 7.8], earC: [-1.6, 1.4], earR: [3.1, 4.9], earTilt: -0.15, base: [-1.6, -7.2] };
+// Facing the viewer ("peek"): skull, and two ears cresting above it.
+const FRONT = { skullR: [5.2, 7.6], earX: 5.6, earY: 4.8, earR: [2.2, 4.2], earTilt: 0.3 };
+const FRONT_TOP = FRONT.earY + Math.hypot(FRONT.earR[0] * Math.sin(FRONT.earTilt), FRONT.earR[1] * Math.cos(FRONT.earTilt));
 
 const EAR_POKE = 1.3; // when listening, the ear rises this far above the crown (it is what touches the wood)
 
@@ -555,17 +558,22 @@ function earExt(a) {
    { hip, shoulder, arch, head:{c, a}, arms:[near, far] {wrist, mode, bend, lift},
      legs:[near, far] {knee, lift} }                                              */
 
-/** Crouched with the ear pressed to the boards. gap = rows of crawlspace (ground → underside). */
+/**
+ * Crouched with the ear pressed to the boards. gap = rows of crawlspace (ground → underside).
+ * opt: { knock, reach } (0..1), jaw (0 shut · 1 ajar · 2 hanging), tilt (sudden head cock), front (peek at the viewer).
+ */
 function listenPose(breath, gap, opt = {}) {
   const br = Math.sin(TAU * breath);
   const top = gap - 0.15;                              // ear's top lands in the first air row
   const shY = Math.min(46, gap - 24) + 0.6 * br;
   const hip = [-19, 29 + 0.4 * br], shoulder = [9, shY];
-  const a = 0.95 + (opt.reach ? 0.1 * step01(opt.reach / 0.3) : 0);  // face turned up toward the wood
-  const c = [shoulder[0] + 9, top - crownTop(a)[1] - EAR_POKE];
+  const a = 0.95 + (opt.tilt ?? 0) + (opt.reach ? 0.1 * step01(opt.reach / 0.3) : 0);  // face turned up toward the wood
+  const c = opt.front
+    ? [shoulder[0] + 8, top - FRONT_TOP]
+    : [shoulder[0] + 9, top - crownTop(a)[1] - EAR_POKE];
   const P = {
     hip, shoulder, arch: [-6, Math.min(gap - 12, Math.max(hip[1], shY) + 11) + 0.4 * br],
-    head: { c, a, mood: 'listen' },
+    head: { c, a: opt.front ? 0 : a, mood: opt.front ? 'front' : 'listen', jaw: opt.jaw ?? 0 },
     arms: [{ wrist: [26, 3.2], mode: 'flat', bend: 1 }, { wrist: [21, 3.2], mode: 'flat', bend: 1 }],
     legs: [{ knee: [-13, 3] }, { knee: [-17, 3] }],
   };
