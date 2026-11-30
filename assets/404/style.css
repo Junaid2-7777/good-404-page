@@ -1,5 +1,5 @@
 /* 404 — Station 404 error page
-   Pixel font "Signal404" is crisp at font-size multiples of --em-px (10px). */
+   Pixel font "Signal404" is crisp when font-size × devicePixelRatio is a multiple of its 12px em. */
 
 @font-face {
   font-family: 'Signal404';
@@ -40,9 +40,9 @@
   --pixel: 'Signal404', 'Nirmala UI', 'Noto Sans Devanagari', 'Kohinoor Devanagari', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Nirmala UI', 'Noto Sans Devanagari', monospace;
 
-  --fs-1: 20px;   /* body pixel text (2× the 10px em) */
-  --fs-2: 30px;   /* titles */
-  --fs-hero: 120px;
+  --fs-1: 24px;   /* body pixel text (2× the 12px em) */
+  --fs-2: 36px;   /* titles (3×) */
+  --fs-hero: 144px;
   --gutter: 32px;
   --stage-aspect: 640 / 300;
   --stage-ratio: 2.1333;
@@ -374,7 +374,7 @@ html[data-scene='corridor'] .brand { border-bottom-color: transparent; }
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 720px) {
-  :root { --fs-2: 20px; --fs-hero: 80px; --gutter: 16px; --stage-reserve: 250px; }
+  :root { --fs-1: 24px; --fs-2: 24px; --fs-hero: 96px; --gutter: 16px; --stage-reserve: 250px; }
   .topbar { flex-wrap: wrap; gap: 10px; min-height: 56px; }
   .brand { border-bottom: 0; padding-bottom: 0; gap: 8px; }
   .brand-mark { width: 24px; height: 24px; }

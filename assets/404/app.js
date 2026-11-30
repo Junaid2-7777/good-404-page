@@ -537,7 +537,7 @@ async function load() {
     S.font = await import('./font.js');
     progress(0.2);
     if (document.fonts && document.fonts.load) {
-      await Promise.race([document.fonts.load('20px Signal404'), sleep(1500)]).catch(() => {});
+      await Promise.race([document.fonts.load('24px Signal404'), sleep(1500)]).catch(() => {});
     }
     progress(0.28);
     const audioMod = await import('./audio.js');
