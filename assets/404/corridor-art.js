@@ -1012,7 +1012,7 @@ function wrap(text, maxChars) {
 
 /** Render guestbook notes as scratchy chalk onto a transparent world-wide layer. */
 export function paintChalk(notes, marks = []) {
-  const { c, g } = makeCanvas(WORLD_W, 140);
+  const { c, g } = makeCanvas(WORLD_W, 176);
   paintMarks(g, marks);
   const list = (notes || []).slice(0, CHALK_SLOTS.length);
   list.forEach((n, idx) => {
@@ -1049,7 +1049,7 @@ export function paintChalk(notes, marks = []) {
 function paintMarks(g, marks) {
   (marks || []).slice(-6).forEach((m, i) => {
     const x = Math.round(Math.max(24, Math.min(WORLD_W - 40, m)));
-    const y = 96 + (i % 2) * 6;
+    const y = 132 + (i % 2) * 6; // on the wainscot, clear of the window
     const R = rng(0x7e11 + i * 131 + x);
     const chalk = () => (R() < 0.3 ? C.pale3 : C.bone);
     for (let k = -4; k <= 4; k++) {

@@ -54,7 +54,7 @@ const START_X = LAMPS[0];
 const CHECKPOINTS = [LAMPS[0], LAMPS[2]];   // start lamp + middle lamp
 const DOOR_TRIGGER = DOOR.x0 - 8;
 const MIN_X = 18;
-const NOTES_H = 140;
+const NOTES_H = 176; // chalk layer: wall + wainscot
 
 /* ------------------------------------------------------------------ */
 /* loose boards from the path seed                                     */

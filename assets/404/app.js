@@ -142,7 +142,7 @@ const el = {
   path: $('path'),
   explain: $('explain'),
   suggest: $('suggest'),
-  remember: $('remember'),
+  caption: $('stage-caption'),
   findWay: $('find-way'),
   easyOut: $('easy-out'),
   goHome: $('go-home'),
@@ -156,7 +156,6 @@ const el = {
   hudPath: $('hud-path'),
   state: $('state'),
   stateText: $('state-text'),
-  progress: $('progress-text'),
   skip: $('skip-offer'),
   slow: $('slow-signal'),
   padBack: $('pad-back'),
@@ -201,8 +200,8 @@ function applyText() {
     el.suggest.hidden = false;
   }
   if (S.visits >= 2) {
-    el.remember.textContent = tx('remembers', { n: S.visits });
-    el.remember.hidden = false;
+    el.caption.textContent = `VISIT ${String(S.visits).padStart(2, '0')}`;
+    el.caption.hidden = false;
   }
 
   const lang = LANGS.find((l) => l.code === getLang()) || LANGS[0];
@@ -330,7 +329,7 @@ function setStageAspect() {
   let w = 640, h = 300;
   if (S.scene === 'corridor' && S.corridor) {
     const portrait = innerWidth < 720 && innerHeight > innerWidth;
-    S.corridor.resize(portrait ? 4 / 3 : 16 / 9);
+    S.corridor.resize(portrait ? 1.2 : 16 / 9);
     w = S.corridor.width; h = S.corridor.height;
   } else if (S.map) {
     w = S.map.width; h = S.map.height;
@@ -393,15 +392,9 @@ async function backToMap() {
 
 let cbuf = null;
 
-function enterCorridor(exit) {
-  if (S.cutting || !S.ready) return;
-  S.audio && S.audio.ui('select');
-  S.exit = exit;
-  S.caught = 0;
-  el.skip.hidden = true;
-  el.skip.href = exit.href;
-  el.skip.textContent = t('skipOffer', { label: exit.label });
-  S.corridor = S.corridorMod.createCorridor({
+/** Build a corridor for an exit (about 0.2 s of baking, so we try to do it while idle). */
+function buildCorridor(exit) {
+  return S.corridorMod.createCorridor({
     signal,
     timeline: S.timeline,
     timelineRef: () => S.timeline,
@@ -420,6 +413,39 @@ function enterCorridor(exit) {
       if (typeof x === 'number') saveMark(x);
     },
   });
+}
+
+/** Pre-build the corridor the visitor will most likely walk, while the page is idle. */
+const prebuilt = new Map();
+function prebuildCorridor() {
+  if (!S.characters || !S.corridorMod) return;
+  const exit = exitList()[altExit ? 1 : 0];
+  if (prebuilt.has(exit.id)) return;
+  try { prebuilt.set(exit.id, buildCorridor(exit)); } catch { /* built on demand instead */ }
+}
+
+async function enterCorridor(exit) {
+  if (S.cutting || !S.ready || S.entering) return;
+  if (!S.gameReady) {
+    // The corridor is still baking: show it's on the way, then continue.
+    S.entering = true;
+    for (const b of el.exits.querySelectorAll('.menu-item')) b.setAttribute('aria-busy', 'true');
+    el.findWay.setAttribute('aria-busy', 'true');
+    await S.gameLoaded;
+    S.entering = false;
+    for (const b of el.exits.querySelectorAll('.menu-item')) b.removeAttribute('aria-busy');
+    el.findWay.removeAttribute('aria-busy');
+    if (S.cutting || !S.gameReady) return;
+  }
+  S.audio && S.audio.ui('select');
+  S.exit = exit;
+  S.caught = 0;
+  el.skip.hidden = true;
+  el.skip.href = exit.href;
+  el.skip.textContent = t('skipOffer', { label: exit.label });
+  S.corridor = prebuilt.get(exit.id) || buildCorridor(exit);
+  prebuilt.delete(exit.id);
+  if (S.corridor.setNotes) S.corridor.setNotes(wallNotes());
   buildMeter();
   staticFlash();
   setScene('corridor');
@@ -553,13 +579,6 @@ function updateHud(sample) {
     hud.state = state;
     el.stateText.textContent = t(state === 'knock' ? 'stateKnock' : state === 'crackle' ? 'stateCrackle' : 'stateQuiet');
     el.state.classList.toggle('is-safe', state !== 'quiet');
-    el.state.classList.toggle('is-quiet', state === 'quiet');
-  }
-  const now = performance.now();
-  if (S.corridor && now - hud.progressAt > 250) {
-    hud.progressAt = now;
-    const h = S.corridor.getHud ? S.corridor.getHud() : null;
-    if (h) el.progress.textContent = t('progress', { pct: Math.round((h.progress || 0) * 100) });
   }
 }
 
@@ -630,35 +649,28 @@ function progress(p) {
   el.loaderBar.setAttribute('aria-valuenow', String(pct));
 }
 
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 200));
+
 async function load() {
-  progress(0.1);
+  progress(0.12);
+  // Every module was modulepreloaded by the HTML, so these resolve in parallel.
+  let got = 0;
+  const tick = (m) => { got++; progress(0.12 + (got / 5) * 0.68); return m; };
+  const fontP = import('./font.js').then(tick);
+  const mapP = import('./map.js').then(tick);
+  const audioP = import('./audio.js').then(tick);
+  const charsP = import('./characters.js').then(tick);
+  const corridorP = import('./corridor.js').then(tick);
+  // Nothing may reject unobserved (that would log an error).
+  for (const p of [audioP, charsP, corridorP]) p.catch(() => {});
+
   try {
-    S.font = await import('./font.js');
-    progress(0.2);
-    if (document.fonts && document.fonts.load) {
-      await Promise.race([document.fonts.load('24px Signal404'), sleep(1500)]).catch(() => {});
-    }
-    progress(0.28);
-    const audioMod = await import('./audio.js');
-    S.audio = audioMod.createAudio();
-    progress(0.34);
-    S.mapMod = await import('./map.js');
-    progress(0.46);
+    [S.font, S.mapMod] = await Promise.all([fontP, mapP]);
     await nextFrame();
     S.map = S.mapMod.createStationMap({ seed: signal.seed, reducedMotion: S.reduced });
     mapBuf = makeCanvas(S.map.width, S.map.height);
     syncMapExits();
-    progress(0.62);
-    await nextFrame();
-    const charMod = await import('./characters.js');
-    progress(0.7);
-    await nextFrame();
-    S.characters = charMod.createCharacters();
-    progress(0.88);
-    await nextFrame();
-    S.corridorMod = await import('./corridor.js');
     progress(1);
-    await sleep(S.reduced ? 0 : 220);
   } catch (err) {
     // Never strand the visitor: the explanation and links already work.
     S.failed = true;
@@ -672,6 +684,23 @@ async function load() {
   if (S.scene === 'loading') setScene('map');
   else setStageAspect();
   const intro = S.map.intro();
+  if (S.visits >= 2) setTimeout(() => say(tx('remembers', { n: S.visits }), { key: 'remembers', toast: false }), 900);
+
+  audioP.then((m) => { if (!S.audio) S.audio = m.createAudio(); }).catch(() => {});
+
+  // The corridor's sprites and art bake off the critical path.
+  S.gameLoaded = Promise.all([charsP, corridorP]).then(([charMod, corridorMod]) => new Promise((resolve) => {
+    S.corridorMod = corridorMod;
+    idle(() => {
+      try {
+        S.characters = charMod.createCharacters();
+        S.gameReady = true;
+      } catch { /* corridor unavailable: the exits still work */ }
+      resolve();
+      idle(prebuildCorridor);
+    });
+  })).catch(() => {});
+
   if (S.pendingFind && !S.cutting) {
     S.pendingFind = false;
     el.findWay.removeAttribute('aria-busy');
@@ -712,6 +741,7 @@ const WALK_LEFT = new Set(['ArrowLeft', 'a', 'A']);
 
 addEventListener('keydown', (e) => {
   const target = e.target;
+  if (notesDialog.open) return;
   if (e.key === 'Escape') {
     if (S.scene === 'junction' || S.scene === 'corridor') { e.preventDefault(); backToMap(); }
     return;
@@ -780,8 +810,9 @@ el.easyOut.addEventListener('click', quickExit);
 $('back-map-1').addEventListener('click', backToMap);
 $('back-map-2').addEventListener('click', backToMap);
 
-el.slow.addEventListener('change', () => {
-  S.slow = el.slow.checked;
+el.slow.addEventListener('click', () => {
+  S.slow = !S.slow;
+  el.slow.setAttribute('aria-pressed', String(S.slow));
   const old = S.timeline;
   S.timeline = makeTimeline(signal.letters, S.slow);
   S.sigT = (S.sigT % old.duration) * (S.timeline.duration / old.duration);
@@ -929,7 +960,7 @@ function renderNotes() {
     li.textContent = noteText(n.a, n.b, getLang());
     el.notesList.append(li);
   }
-  el.notesCount.textContent = S.notes.length ? t('notesCount', { n: S.notesCount || S.notes.length }) : '';
+  el.notesCount.textContent = S.notes.length ? String(S.notesCount || S.notes.length) : '';
   if (S.corridor && S.corridor.setNotes) S.corridor.setNotes(wallNotes());
 }
 
@@ -1001,6 +1032,36 @@ addEventListener('resize', () => { if (S.scene === 'corridor') setStageAspect();
 /* boot                                                                */
 /* ------------------------------------------------------------------ */
 
+/* notes dialog */
+const notesDialog = $('notes');
+$('notes-open').addEventListener('click', () => {
+  if (typeof notesDialog.showModal === 'function') notesDialog.showModal();
+  else notesDialog.setAttribute('open', '');
+});
+
+/* Hold the scene to walk (mouse and touch): most of the stage walks forward, the left quarter steps back. */
+let stagePointer = null;
+el.stage.addEventListener('pointerdown', (e) => {
+  if (S.scene !== 'corridor' || e.button > 0) return;
+  e.preventDefault();
+  const r = el.stage.getBoundingClientRect();
+  const forward = (e.clientX - r.left) / r.width > 0.25;
+  stagePointer = e.pointerId;
+  try { el.stage.setPointerCapture(e.pointerId); } catch { /* noop */ }
+  if (forward) S.input.right = true; else S.input.left = true;
+  el.stage.focus({ preventScroll: true });
+});
+const releaseStage = (e) => {
+  if (stagePointer === null || e.pointerId !== stagePointer) return;
+  stagePointer = null;
+  S.input.right = false;
+  S.input.left = false;
+};
+el.stage.addEventListener('pointerup', releaseStage);
+el.stage.addEventListener('pointercancel', releaseStage);
+el.stage.addEventListener('lostpointercapture', releaseStage);
+el.stage.addEventListener('contextmenu', (e) => { if (S.scene === 'corridor') e.preventDefault(); });
+
 S.visits = countVisit();
 setLang(detectLang());
 applyText();
@@ -1010,7 +1071,6 @@ el.findWay.classList.add('is-active');
 requestAnimationFrame(frame);
 load();
 
-const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
 idle(() => {
   loadNotes();
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);

@@ -6,44 +6,58 @@
   <title>404 · Page not found</title>
   <meta name="description" content="404 — this page doesn't exist. A haunted radio beacon keys the missing address in Morse; walk while it crackles, stop when it goes quiet, and find your way home.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0c0908">
+  <meta name="theme-color" content="#050405">
   <meta name="color-scheme" content="dark">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230c0908'/%3E%3Cpath fill='%23f5a524' d='M7 4h2v2H7zM6 7h4v1H6zM6 8h1v3H6zM9 8h1v3H9zM5 11h2v1H5zM9 11h2v1H9zM4 12h2v2H4zM10 12h2v2h-2zM3 14h2v1H3zM11 14h2v1h-2zM7 8h2v1H7zM7 10h2v1H7z'/%3E%3Cpath fill='%23ff5c61' d='M7 2h2v1H7z'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23050405'/%3E%3Cpath fill='%23f5a524' d='M7 4h2v2H7zM6 7h4v1H6zM6 8h1v3H6zM9 8h1v3H9zM5 11h2v1H5zM9 11h2v1H9zM4 12h2v2H4zM10 12h2v2h-2zM3 14h2v1H3zM11 14h2v1h-2zM7 8h2v1H7zM7 10h2v1H7z'/%3E%3Cpath fill='%23ff5c61' d='M7 2h2v1H7z'/%3E%3C/svg%3E">
   <link rel="preload" href="/assets/404/font/signal404.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/404/style.css">
+  <!-- Fetch every module in parallel up front; the app imports them as it needs them. -->
   <link rel="modulepreload" href="/assets/404/app.js">
-  <script>
-    // Runs before first paint: flag JS, and name the missing address immediately
-    // (the explanation + Home link never wait for the game to load).
-    document.documentElement.classList.add('js');
-  </script>
+  <link rel="modulepreload" href="/assets/404/palette.js">
+  <link rel="modulepreload" href="/assets/404/pixel.js">
+  <link rel="modulepreload" href="/assets/404/routes.js">
+  <link rel="modulepreload" href="/assets/404/signal.js">
+  <link rel="modulepreload" href="/assets/404/i18n.js">
+  <link rel="modulepreload" href="/assets/404/font.js">
+  <link rel="modulepreload" href="/assets/404/font/glyphs.js">
+  <link rel="modulepreload" href="/assets/404/map.js">
+  <link rel="modulepreload" href="/assets/404/map-layout.js">
+  <link rel="modulepreload" href="/assets/404/map-sprites.js">
+  <link rel="modulepreload" href="/assets/404/audio.js">
+  <link rel="modulepreload" href="/assets/404/characters.js">
+  <link rel="modulepreload" href="/assets/404/corridor.js">
+  <link rel="modulepreload" href="/assets/404/corridor-art.js">
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <a class="skip-link" href="#easy-out">Skip to the way home</a>
 
   <div class="shell" id="lost">
     <header class="topbar">
-      <p class="brand" aria-label="404">
+      <p class="brand">
         <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
           <path fill="currentColor" d="M7 4h2v2H7zM6 7h4v1H6zM6 8h1v3H6zM9 8h1v3H9zM5 11h2v1H5zM9 11h2v1H9zM4 12h2v2H4zM10 12h2v2h-2zM3 14h2v1H3zM11 14h2v1h-2zM7 8h2v1H7zM7 10h2v1H7z"/>
-          <path class="brand-wave" fill="currentColor" d="M4 2h1v4H4zM3 3h1v2H3zM11 2h1v4h-1zM12 3h1v2h-1z"/>
+          <path fill="currentColor" d="M4 2h1v4H4zM3 3h1v2H3zM11 2h1v4h-1zM12 3h1v2h-1z"/>
           <path class="brand-lamp" d="M7 2h2v1H7z"/>
         </svg>
         <span class="brand-name">404</span>
         <span class="brand-path" id="hud-path" aria-hidden="true"></span>
       </p>
       <span class="topbar-rule" aria-hidden="true"></span>
-      <div class="topbar-meter" id="meter" aria-hidden="true" hidden>
+
+      <div class="meter" id="meter" aria-hidden="true" hidden>
         <div class="meter-letters" id="meter-letters"></div>
         <div class="meter-pulses" id="meter-pulses"></div>
+        <span class="meter-state" id="state"><span class="state-dot"></span><span id="state-text">STOP</span></span>
       </div>
+
       <div class="topbar-tools">
-        <span class="chip chip-offline" id="offline-chip" hidden data-i18n="offline">Offline</span>
-        <button class="tool tool-lang" id="lang-btn" type="button" aria-label="Language: English">EN</button>
-        <button class="tool tool-sound" id="sound-btn" type="button" aria-pressed="false" aria-label="Sound off">
+        <span class="chip" id="offline-chip" hidden data-i18n="offline">Offline</span>
+        <button class="tool tool-text" id="lang-btn" type="button" aria-label="Language: English">EN</button>
+        <button class="tool tool-icon" id="sound-btn" type="button" aria-pressed="false" aria-label="Sound off">
           <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
             <path fill="currentColor" d="M2 6h3v4H2zM5 5h1v6H5zM6 4h1v8H6zM7 3h1v10H7z"/>
-            <path class="snd-off" fill="currentColor" d="M10 5h1v1h-1zM11 6h1v1h-1zM12 7h1v2h-1zM13 6h1v1h-1zM14 5h1v1h-1zM11 9h1v1h-1zM10 10h1v1h-1zM13 9h1v1h-1zM14 10h1v1h-1z"/>
+            <path class="snd-off" fill="currentColor" d="M10 6h1v1h-1zM11 7h1v1h-1zM12 8h1v1h-1zM13 9h1v1h-1zM13 6h1v1h-1zM12 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1z"/>
             <path class="snd-on" fill="currentColor" d="M10 6h1v4h-1zM12 4h1v1h-1zM13 5h1v6h-1zM12 11h1v1h-1z"/>
           </svg>
         </button>
@@ -63,15 +77,15 @@
           <p class="loader-label" id="loader-label" data-i18n="loadingTuning">Tuning in…</p>
         </div>
 
-        <div class="stage-fx" aria-hidden="true"></div>
+        <p class="stage-caption" id="stage-caption" aria-hidden="true" hidden></p>
         <p class="stage-toast" id="stage-toast" aria-hidden="true"></p>
       </div>
 
-      <!-- Scene: map (also the no-JS / pre-load content) -->
+      <!-- Map: also the no-JS / pre-load content -->
       <section class="panel panel-map" id="panel-map" aria-labelledby="title">
-        <h1 class="title" id="title" tabindex="-1"><span data-i18n-tpl="pageNotFound">Page not found:</span> <code class="path" id="path">this address</code></h1>
+        <h1 class="title" id="title" tabindex="-1">Page not found: <code class="path" id="path">this address</code></h1>
         <script>
-          // Fill in the missing path synchronously, before anything else loads.
+          // Name the missing address before anything else loads.
           (function () {
             var p = location.pathname;
             try { p = decodeURIComponent(p); } catch (e) {}
@@ -80,83 +94,82 @@
             document.title = '404 · ' + p + ' — Page not found';
           })();
         </script>
-        <p class="explain" id="explain" data-i18n="explain">Nothing lives at this address. It may be a typo, an old link, or a page that moved.</p>
-        <p class="suggest" id="suggest" hidden></p>
-        <p class="remember" id="remember" hidden></p>
+        <p class="sub" id="explain" data-i18n="explain">Nothing lives at this address. It may be a typo, an old link, or a page that moved.</p>
+        <p class="sub suggest" id="suggest" hidden></p>
 
         <ul class="menu" id="menu-map">
           <li><button class="menu-item" id="find-way" type="button" data-i18n="findWay">Find your way back</button></li>
           <li><a class="menu-item" id="easy-out" href="https://junaidahamed.runs-on.dev/"><span data-i18n="easyOut">Take the easy way out</span> <span class="tag" data-i18n="homeTag">[Home]</span></a></li>
           <li hidden id="secret-item"><a class="menu-item menu-secret" id="secret-link" href="https://junaidahamed.runs-on.dev/secret"><span data-i18n="followKnocking">Follow the knocking</span> <span class="tag">[/secret]</span></a></li>
         </ul>
-        <p class="menu-hint" data-i18n="menuHint" aria-hidden="true">↑ ↓ to choose · Enter to select</p>
       </section>
 
-      <!-- Scene: junction -->
+      <!-- Junction -->
       <section class="panel panel-junction" id="panel-junction" aria-labelledby="junction-title" hidden>
         <h2 class="title" id="junction-title" tabindex="-1" data-i18n="chooseExit">Choose your exit</h2>
         <ul class="menu menu-exits" id="menu-exits"></ul>
-        <p class="menu-hint"><button class="text-btn" id="back-map-1" type="button" data-i18n="backToMap">Back to the map</button></p>
+        <p class="panel-foot"><button class="text-btn" id="back-map-1" type="button"><span data-i18n="backToMap">Back to the map</span> <kbd>Esc</kbd></button></p>
       </section>
 
-      <!-- Scene: corridor -->
+      <!-- Corridor -->
       <section class="panel panel-corridor" id="panel-corridor" aria-labelledby="corridor-title" hidden>
         <h2 class="sr-only" id="corridor-title" tabindex="-1" data-i18n="corridorLabel">Corridor. You walk above; something listens below.</h2>
-        <p class="state" id="state" aria-hidden="true"><span class="state-dot"></span><span id="state-text">QUIET — STOP</span></p>
-        <p class="hint" id="hint" data-i18n="hintWalk">Walk while the transmitter crackles. Stop when it goes quiet.</p>
+        <p class="sub hint" id="hint" data-i18n="hintWalk">Walk while the transmitter crackles. Stop when it goes quiet.</p>
+        <p class="caption hint-keys" id="hint-keys" data-i18n="hintKeys">Hold → or D to walk · ← to step back · Esc for the map</p>
         <div class="pad" id="pad">
-          <button class="pad-btn pad-back" id="pad-back" type="button" aria-label="Step back">◀</button>
+          <button class="pad-btn" id="pad-back" type="button" aria-label="Step back">
+            <svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h1v6H5zM4 2h1v4H4zM3 3h1v2H3z"/></svg>
+          </button>
           <button class="pad-btn pad-key" id="pad-key" type="button" aria-label="Telegraph key — tap Morse">
             <svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 12h12v2H2zM4 10h8v2H4zM7 6h2v4H7zM5 4h6v2H5z"/></svg>
           </button>
-          <button class="pad-btn pad-walk" id="pad-walk" type="button" aria-label="Walk forward">▶</button>
+          <button class="pad-btn" id="pad-walk" type="button" aria-label="Walk forward">
+            <svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M2 1h1v6H2zM3 2h1v4H3zM4 3h1v2H4z"/></svg>
+          </button>
         </div>
-        <p class="hint hint-keys" id="hint-keys" data-i18n="hintKeys">Hold → or D to walk · ← to step back · Esc for the map</p>
-        <div class="corridor-tools">
-          <label class="toggle"><input type="checkbox" id="slow-signal"> <span data-i18n="slowSignal">Slow signal</span></label>
-          <span class="progress-text" id="progress-text" aria-hidden="true"></span>
-          <a class="skip-offer" id="skip-offer" href="https://junaidahamed.runs-on.dev/" hidden></a>
-          <button class="text-btn" id="back-map-2" type="button" data-i18n="backToMap">Back to the map</button>
-        </div>
+        <p class="panel-foot corridor-tools">
+          <button class="text-btn" id="slow-signal" type="button" aria-pressed="false"><span data-i18n="slowSignal">Slow signal</span> <span class="switch" aria-hidden="true"></span></button>
+          <a class="text-btn skip-offer" id="skip-offer" href="https://junaidahamed.runs-on.dev/" hidden></a>
+          <button class="text-btn" id="back-map-2" type="button"><span data-i18n="backToMap">Back to the map</span> <kbd>Esc</kbd></button>
+        </p>
       </section>
 
-      <!-- Scene: signal cut -->
+      <!-- Signal cut -->
       <section class="panel panel-cut" id="panel-cut" hidden>
-        <p class="title cut-text" id="cut-text" data-i18n="signalCut">Signal cut. Returning home.</p>
+        <p class="title" data-i18n="signalCut">Signal cut. Returning home.</p>
       </section>
     </main>
 
     <footer class="foot" id="foot">
-      <details class="notes" id="notes">
-        <summary data-i18n="noteTitle">Leave a note under the floor</summary>
-        <div class="notes-body">
-          <p class="notes-count" id="notes-count"></p>
-          <ul class="notes-list" id="notes-list"></ul>
-          <form class="notes-form" id="notes-form">
-            <p data-i18n="notePrompt">For the next person who gets lost here:</p>
-            <div class="notes-row">
-              <label class="sr-only" for="note-a">First half</label>
-              <select id="note-a"></select>
-              <label class="sr-only" for="note-b">Second half</label>
-              <select id="note-b"></select>
-            </div>
-            <p class="notes-preview" id="note-preview" aria-live="polite"></p>
-            <button class="menu-item notes-send" type="submit" data-i18n="noteSend">Scratch it in</button>
-            <p class="notes-status" id="notes-status" role="status"></p>
-          </form>
-        </div>
-      </details>
-      <p class="lore" data-i18n="lore">Station 404 keys every lost address as a Morse call sign, so lost people can find their way home. Something under the floor listens for footsteps.</p>
-      <p class="credits"><span data-i18n="credits">Made for the haX.baby 404 Hackathon.</span> <a href="https://github.com/Junaid2-7777/good-404-page">Source</a></p>
+      <button class="foot-link" id="notes-open" type="button"><span data-i18n="noteTitle">Leave a note under the floor</span><span class="foot-count" id="notes-count"></span></button>
+      <span class="foot-sep" aria-hidden="true">·</span>
+      <a class="foot-link" href="https://github.com/Junaid2-7777/good-404-page">Source</a>
     </footer>
+
+    <dialog class="notes" id="notes" aria-labelledby="notes-title">
+      <form method="dialog" class="notes-close-row"><button class="tool tool-icon notes-close" type="submit" aria-label="Close">×</button></form>
+      <h2 class="notes-title" id="notes-title" data-i18n="noteTitle">Leave a note under the floor</h2>
+      <p class="notes-lore" data-i18n="lore">Station 404 keys every lost address as a Morse call sign, so lost people can find their way home. Something under the floor listens for footsteps.</p>
+      <ul class="notes-list" id="notes-list"></ul>
+      <form class="notes-form" id="notes-form">
+        <p class="notes-prompt" data-i18n="notePrompt">For the next person who gets lost here:</p>
+        <div class="notes-row">
+          <label class="sr-only" for="note-a">First half</label>
+          <select id="note-a"></select>
+          <label class="sr-only" for="note-b">Second half</label>
+          <select id="note-b"></select>
+        </div>
+        <p class="notes-preview" id="note-preview" aria-live="polite"></p>
+        <button class="menu-item notes-send" type="submit" data-i18n="noteSend">Scratch it in</button>
+        <p class="notes-status" id="notes-status" role="status"></p>
+      </form>
+      <p class="notes-credit" data-i18n="credits">Made for the haX.baby 404 Hackathon.</p>
+    </dialog>
 
     <div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <noscript>
-    <style>.stage-wrap,.menu-hint,#find-way,.notes{display:none!important}</style>
-  </noscript>
-
+  <noscript><style>.stage-wrap,#find-way,.foot{display:none!important}</style></noscript>
   <script type="module" src="/assets/404/app.js"></script>
 </body>
 </html>

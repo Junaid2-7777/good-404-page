@@ -9,7 +9,7 @@ export async function play({ lag = 0.2, reckless = false, exit = 'alt', maxSecon
   if (!S || !step) throw new Error('open the page with ?debug');
   let now = performance.now() + 1e5;
   const run = (sec) => { for (let i = 0; i < sec * 60; i++) { now += 1000 / 60; step(now); } };
-  for (let i = 0; i < 200 && !S.ready; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 200 && !(S.ready && S.gameReady); i++) await new Promise((r) => setTimeout(r, 50));
 
   if (S.scene !== 'corridor') {
     document.getElementById('find-way').click();
