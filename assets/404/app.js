@@ -67,15 +67,15 @@ const EXTRA = {
   en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close',
     rug: 'A rug. Your steps make no sound here.', pickup: 'You pocket a rusty bolt. Throw it (E) to lure it away.', thrown: 'Clink. It turns toward the sound.',
     lock: 'The door is locked. Key {letter} {code} — or type {letter}.', lockWrong: 'Wrong code. The handle rattles…', lockOpen: 'The lock gives.',
-    hunt: 'It is hunting you. Stand still.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
+    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
   hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें',
     rug: 'दरी। यहाँ क़दमों की आवाज़ नहीं होती।', pickup: 'आपने एक ज़ंग लगा बोल्ट उठाया। उसे भटकाने के लिए फेंकें (E)।', thrown: 'खनक। वह आवाज़ की ओर मुड़ता है।',
     lock: 'दरवाज़ा बंद है। {letter} {code} टैप करें — या {letter} टाइप करें।', lockWrong: 'ग़लत कोड। हैंडल खड़खड़ाया…', lockOpen: 'ताला खुल गया।',
-    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
+    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
   es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar',
     rug: 'Una alfombra. Aquí tus pasos no suenan.', pickup: 'Te guardas un perno oxidado. Lánzalo (E) para despistarlo.', thrown: 'Clinc. Se gira hacia el sonido.',
     lock: 'La puerta está cerrada. Teclea {letter} {code} — o escribe {letter}.', lockWrong: 'Código incorrecto. El picaporte traquetea…', lockOpen: 'La cerradura cede.',
-    hunt: 'Te está cazando. Quédate quieto.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
+    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
 };
 const tx = (key, params) => {
   const table = EXTRA[getLang()] || EXTRA.en;
@@ -438,6 +438,10 @@ function buildCorridor(exit) {
     onCaught: (count, x) => {
       S.caught = typeof count === 'number' ? count : S.caught + 1;
       if (S.caught >= 2) el.skip.hidden = false;
+      if (S.caught === 2 && !S.slow) {
+        el.slow.classList.add('is-suggested');
+        setTimeout(() => say(tx('trySlow'), { key: 'trySlow' }), 1400);
+      }
       if (typeof x === 'number') saveMark(x);
     },
   });
@@ -883,6 +887,7 @@ $('back-map-2').addEventListener('click', backToMap);
 el.slow.addEventListener('click', () => {
   S.slow = !S.slow;
   el.slow.setAttribute('aria-pressed', String(S.slow));
+  el.slow.classList.remove('is-suggested');
   const old = S.timeline;
   S.timeline = makeTimeline(signal.letters, S.slow);
   S.sigT = (S.sigT % old.duration) * (S.timeline.duration / old.duration);

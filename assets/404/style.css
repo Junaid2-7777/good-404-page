@@ -286,6 +286,7 @@ html.is-cut .loader-404 { color: var(--red3); }
 .hint { margin-top: 0; }
 .skip-offer { color: var(--amber3); }
 .throw-btn { color: var(--sand); }
+.text-btn.is-suggested { color: var(--amber4); animation: hunted 1s steps(2) 3; }
 .throw-count { color: var(--amber3); }
 .pad-throw { width: 64px; color: var(--sand); }
 .pad-btn[hidden] { display: none; }
