@@ -1,15 +1,16 @@
 // 404 — shared palette. Every pixel on screen should come from this list.
-// Warm sepia/olive station tones, amber for the visitor and the lamps,
-// red only for the listener / danger / breaker, bone-white for lettering.
+// Warm amber light against cool indigo shadow; verdigris walls, umber wood,
+// teal phosphor on the radio gear, red only for the listener / danger / breaker,
+// bone-white for lettering.
 // The four hackathon "Haunted" tokens are included: cabinet, bone, ink, phosphor.
 
 export const C = {
   // darks
-  void: '#050405',
+  void: '#06050a',
   cabinet: '#12090c',
-  ink: '#0c0908',
-  ink2: '#15100d',
-  soot: '#1f1813',
+  ink: '#0d0a10',
+  ink2: '#171119',
+  soot: '#211820',
 
   // umber / wood / plaster
   umber0: '#2a2019',
@@ -22,13 +23,13 @@ export const C = {
   paper: '#e2d2b2',
   bone: '#f1e6d6',
 
-  // olive walls / map floors
-  olive0: '#1d1f15',
-  olive1: '#2c2f1f',
-  olive2: '#3e4229',
-  olive3: '#545937',
-  olive4: '#6d7346',
-  olive5: '#8a8f5a',
+  // verdigris walls / map floors (named olive for history)
+  olive0: '#152019',
+  olive1: '#1f3026',
+  olive2: '#2d4431',
+  olive3: '#405e3d',
+  olive4: '#5a7b4b',
+  olive5: '#7f9b5d',
 
   // amber: lamps, visitor marker, meter
   amber0: '#5a2f0c',
@@ -48,6 +49,17 @@ export const C = {
   // tuning phosphor (use sparingly)
   green: '#9dff7a',
   green0: '#2f5a2c',
+
+  // teal phosphor: radio screens, tuning dials
+  teal0: '#0f3b3f',
+  teal1: '#1b6b6b',
+  teal2: '#2fa79a',
+  teal3: '#6fe0c8',
+
+  // violet: night sky, the coldest shadows
+  violet0: '#1a1230',
+  violet1: '#2e1f4f',
+  violet2: '#4b3478',
 
   // visitor: yellow work jacket, brown trousers, boots
   jacket0: '#5e400e',
@@ -80,6 +92,8 @@ export const PALETTE = Object.values(C);
 export const RAMPS = {
   umber: [C.ink, C.soot, C.umber0, C.umber1, C.umber2, C.umber3, C.umber4, C.tan, C.sand, C.paper, C.bone],
   olive: [C.ink, C.olive0, C.olive1, C.olive2, C.olive3, C.olive4, C.olive5],
+  teal: [C.teal0, C.teal1, C.teal2, C.teal3],
+  violet: [C.ink, C.violet0, C.violet1, C.violet2],
   amber: [C.amber0, C.amber1, C.amber2, C.amber3, C.amber4, C.amber5],
   red: [C.red0, C.red1, C.red2, C.red3, C.red4],
   jacket: [C.jacket0, C.jacket1, C.jacket2, C.jacket3],

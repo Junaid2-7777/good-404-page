@@ -13,7 +13,7 @@ export const PAL = {
   t: C.tan, s: C.sand, p: C.paper, b: C.bone,
   o: C.olive1, O: C.olive2, q: C.olive3, Q: C.olive4, w: C.olive5,
   a: C.amber1, A: C.amber2, y: C.amber3, Y: C.amber4, Z: C.amber5,
-  g: C.green, G: C.green0,
+  g: C.teal3, G: C.teal1, // phosphor screens
   r: C.red1, R: C.red2, e: C.red3, E: C.red4,
 };
 
