@@ -64,9 +64,9 @@ const root = document.documentElement;
 
 // UI strings that are not part of the shared i18n table.
 const EXTRA = {
-  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.' },
-  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।' },
-  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.' },
+  en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close' },
+  hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें' },
+  es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar' },
 };
 const tx = (key, params) => {
   const table = EXTRA[getLang()] || EXTRA.en;
@@ -189,6 +189,8 @@ function exitAnchor(exit) {
 function applyText() {
   root.lang = getLang();
   for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll('[data-x]')) node.textContent = tx(node.dataset.x);
+  for (const node of document.querySelectorAll('[data-x-label]')) node.setAttribute('aria-label', tx(node.dataset.xLabel));
 
   const code = el.path;
   code.textContent = signal.path.length > 42 ? signal.path.slice(0, 20) + '…' + signal.path.slice(-20) : signal.path;
@@ -200,7 +202,7 @@ function applyText() {
     el.suggest.hidden = false;
   }
   if (S.visits >= 2) {
-    el.caption.textContent = `VISIT ${String(S.visits).padStart(2, '0')}`;
+    el.caption.textContent = `${tx('visit')} ${String(S.visits).padStart(2, '0')}`;
     el.caption.hidden = false;
   }
 
@@ -216,7 +218,7 @@ function applyText() {
   if (S.failed) el.loaderLabel.textContent = tx('offAir');
 
   buildExitMenu();
-  if (S.exit) el.skip.textContent = t('skipOffer', { label: S.exit.label });
+  if (S.exit) el.skip.textContent = t('skipOffer', { label: exitName(S.exit) });
   buildNoteSelects();
   renderNotes();
   document.title = `404 · ${signal.path} — ${t('pageNotFound', { path: '' }).replace(/[:：]\s*$/, '').trim()}`;
@@ -230,6 +232,7 @@ function exitList() {
 }
 
 function buildExitMenu() {
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.exit : null;
   el.exits.textContent = '';
   for (const exit of exitList()) {
     const li = document.createElement('li');
@@ -250,7 +253,14 @@ function buildExitMenu() {
     el.exits.append(li);
   }
   if (S.selectedExit) selectExit(S.selectedExit);
+  if (focused) {
+    const again = el.exits.querySelector(`[data-exit="${focused}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }
 }
+
+/** The visible name of an exit in the current language. */
+const exitName = (exit) => (exit.id === 'home' ? t('exitHome') : exit.id === 'secret' ? t('followKnocking') : exit.label);
 
 /** Highlight one exit in both the DOM menu (▶) and the junction artwork. */
 function selectExit(id) {
@@ -296,7 +306,7 @@ function announce(key, params) {
   // The first lamp is where you start; only later lamps are worth a message.
   if (key === 'checkpoint' && checkpoints++ === 0) return;
   const p = { ...(params || {}) };
-  if (key === 'door' && !p.label && S.exit) p.label = S.exit.label;
+  if (key === 'door' && !p.label && S.exit) p.label = exitName(S.exit);
   say(t(key === 'loose' ? 'looseBoard' : key, p), { danger: DANGER.has(key), key });
 }
 
@@ -400,7 +410,7 @@ function buildCorridor(exit) {
     timelineRef: () => S.timeline,
     exit: { label: exit.id === 'home' ? HOME.label : exit.label, path: exit.path, href: exit.href },
     seed: signal.seed,
-    reducedMotion: S.reduced,
+    reducedMotion: () => S.reduced,
     characters: S.characters,
     audio: S.audio,
     notes: wallNotes(),
@@ -428,6 +438,7 @@ async function enterCorridor(exit) {
   if (S.cutting || !S.ready || S.entering) return;
   if (!S.gameReady) {
     // The corridor is still baking: show it's on the way, then continue.
+    const from = S.scene;
     S.entering = true;
     for (const b of el.exits.querySelectorAll('.menu-item')) b.setAttribute('aria-busy', 'true');
     el.findWay.setAttribute('aria-busy', 'true');
@@ -435,14 +446,14 @@ async function enterCorridor(exit) {
     S.entering = false;
     for (const b of el.exits.querySelectorAll('.menu-item')) b.removeAttribute('aria-busy');
     el.findWay.removeAttribute('aria-busy');
-    if (S.cutting || !S.gameReady) return;
+    if (S.cutting || !S.gameReady || S.scene !== from) return; // they went back meanwhile
   }
   S.audio && S.audio.ui('select');
   S.exit = exit;
   S.caught = 0;
   el.skip.hidden = true;
   el.skip.href = exit.href;
-  el.skip.textContent = t('skipOffer', { label: exit.label });
+  el.skip.textContent = t('skipOffer', { label: exitName(exit) });
   S.corridor = prebuilt.get(exit.id) || buildCorridor(exit);
   prebuilt.delete(exit.id);
   if (S.corridor.setNotes) S.corridor.setNotes(wallNotes());
@@ -802,7 +813,9 @@ el.stage.addEventListener('click', (e) => {
 });
 
 for (const item of document.querySelectorAll('#menu-map .menu-item')) {
-  item.addEventListener('mouseenter', () => { for (const it of menuItems()) it.classList.toggle('is-active', it === item); });
+  const mark = () => { for (const it of menuItems()) it.classList.toggle('is-active', it === item); };
+  item.addEventListener('mouseenter', mark);
+  item.addEventListener('focus', mark);
 }
 
 el.findWay.addEventListener('click', findWay);
@@ -960,7 +973,7 @@ function renderNotes() {
     li.textContent = noteText(n.a, n.b, getLang());
     el.notesList.append(li);
   }
-  el.notesCount.textContent = S.notes.length ? String(S.notesCount || S.notes.length) : '';
+  el.notesCount.textContent = S.notes.length ? ` ${S.notesCount || S.notes.length}` : '';
   if (S.corridor && S.corridor.setNotes) S.corridor.setNotes(wallNotes());
 }
 

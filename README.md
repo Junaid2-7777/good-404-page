@@ -21,7 +21,7 @@ Your address *is* the level. The letters set the rhythm. Short paths get padded 
 ## Helpful first
 
 - The page returns a **real HTTP 404** for every missing path. Vercel serves `404.html` for both shallow and nested routes.
-- The explanation, the missing path and the **Home** link are plain HTML. They render before any script, and they also work with JavaScript off.
+- The explanation and the **Home** link are plain HTML. They render before any script and also work with JavaScript off. A tiny inline script names the missing path before anything else loads.
 - "Did you mean…?" matches the broken path against the portfolio's real routes, with typo tolerance (`/wrok → Work`, `/projetcs → Projects`), legacy URLs (`/certifications → Achievements`) and aliases (`/cv → Résumé`).
 - **Go home** stays visible in the top bar the whole time, in every scene, and works in a fresh tab with no history.
 - After two catches, or 40 seconds, the corridor offers to skip straight to your destination.
@@ -76,11 +76,16 @@ The project is a static Vercel deployment. Any path that doesn't match a file is
 assets/404/app.js        scene flow, Morse clock, HUD, input, secret, guestbook UI
 assets/404/signal.js     address → Morse call sign → pulse timeline (masking rules)
 assets/404/routes.js     portfolio routes + typo-tolerant "did you mean"
-assets/404/map.js        the 404-shaped station floor plan (pixel art, zoom, breaker)
-assets/404/corridor.js   side-view corridor: environment + stealth gameplay
+assets/404/map.js        the 404-shaped station floor plan: zoom, junction, breaker
+assets/404/map-layout.js floor plan, doors, props and wiring as data
+assets/404/map-sprites.js hand-placed furniture sprites
+assets/404/corridor.js   side-view corridor: stealth gameplay
+assets/404/corridor-art.js corridor environment art (pre-baked layers)
 assets/404/characters.js the visitor and the listener (pixel sprites)
 assets/404/audio.js      synthesized sound
-assets/404/font.js       hand-made pixel font (canvas) + font/ (WOFF for the DOM)
+assets/404/font.js       hand-made pixel font (canvas); font/ holds glyphs.js + the WOFF for the DOM
+assets/404/palette.js    the only colours used anywhere
+assets/404/pixel.js      pixel-art toolkit: dithering, pixelize, seeded RNG
 assets/404/i18n.js       English / हिन्दी / Español
 sw.js                    offline support
 api/notes.js             guestbook (Upstash Redis via Vercel Marketplace, optional)

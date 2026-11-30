@@ -30,7 +30,7 @@
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-  <a class="skip-link" href="#easy-out">Skip to the way home</a>
+  <a class="skip-link" href="#easy-out" data-x="skipLink">Skip to the way home</a>
 
   <div class="shell" id="lost">
     <header class="topbar">
@@ -147,16 +147,16 @@
     </footer>
 
     <dialog class="notes" id="notes" aria-labelledby="notes-title">
-      <form method="dialog" class="notes-close-row"><button class="tool tool-icon notes-close" type="submit" aria-label="Close">×</button></form>
+      <form method="dialog" class="notes-close-row"><button class="tool tool-icon notes-close" type="submit" aria-label="Close" data-x-label="close">×</button></form>
       <h2 class="notes-title" id="notes-title" data-i18n="noteTitle">Leave a note under the floor</h2>
       <p class="notes-lore" data-i18n="lore">Station 404 keys every lost address as a Morse call sign, so lost people can find their way home. Something under the floor listens for footsteps.</p>
       <ul class="notes-list" id="notes-list"></ul>
       <form class="notes-form" id="notes-form">
         <p class="notes-prompt" data-i18n="notePrompt">For the next person who gets lost here:</p>
         <div class="notes-row">
-          <label class="sr-only" for="note-a">First half</label>
+          <label class="sr-only" for="note-a" data-x="firstHalf">First half</label>
           <select id="note-a"></select>
-          <label class="sr-only" for="note-b">Second half</label>
+          <label class="sr-only" for="note-b" data-x="secondHalf">Second half</label>
           <select id="note-b"></select>
         </div>
         <p class="notes-preview" id="note-preview" aria-live="polite"></p>

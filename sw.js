@@ -13,7 +13,7 @@
  * Bump VERSION whenever the shipped files change.
  */
 
-const VERSION = 'v1';
+const VERSION = '404-v2-2026-11-30';
 const CACHE_PREFIX = 'station404-';
 const CACHE = CACHE_PREFIX + VERSION;
 
@@ -64,9 +64,11 @@ function isCacheablePath(pathname) {
 
 /** Asset references found in an HTML/CSS/JS text, resolved against its URL. */
 function findRefs(text, base) {
+  // Inline data: URIs (an SVG filter's url(#n), etc.) are not fetches.
+  text = text.replace(/url\(\s*(['"])data:[\s\S]*?\1\s*\)/g, '');
   const out = new Set();
   const add = (raw) => {
-    if (!raw || raw.startsWith('data:') || raw.includes('${')) return;
+    if (!raw || raw.startsWith('data:') || raw.includes('${') || /^(#|%23)/i.test(raw)) return;
     try {
       const u = new URL(raw, base);
       if (sameOrigin(u) && isCacheablePath(u.pathname)) out.add(u.pathname);
