@@ -74,6 +74,7 @@ body {
   text-rendering: optimizeSpeed;
 }
 
+h1, h2, h3, strong, b { font-weight: 400; } /* one weight: avoids faux bold and an extra font download */
 a { color: var(--amber3); text-underline-offset: 4px; text-decoration-thickness: 2px; }
 a:hover { color: var(--amber4); }
 button, select, input { font: inherit; color: inherit; }

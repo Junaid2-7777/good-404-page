@@ -14,7 +14,9 @@ You typed `/wrok`. The station's evacuation map lights up, and its corridors spe
 2. **Cross the floor.** In the corridor, a figure crouches under the boards with its ear pressed to the wood. **Walk while the transmitter crackles. Stop when it goes quiet.** Every Morse pulse masks your footsteps. Step in the silence and a board creaks, and it crawls toward the sound. A loose board only stays quiet under a *long* pulse.
 3. **Or take the easy way out.** The breaker trips, red current races through the map's wiring, the lamps die, and you're home.
 
-Your address *is* the level. The letters set the rhythm. Short paths get padded with letters **knocked from beneath the floor**, and the full path seeds the loose boards. Sharing a broken link shares the exact encounter.
+Your address *is* the level. The letters set the rhythm. Short paths get padded with letters **knocked from beneath the floor**, and the full path seeds the loose boards. Sharing a broken link shares the exact encounter. Sparse call signs (all dots, like `/hes`) get a slightly tighter tempo so every address stays fair.
+
+**The station remembers.** Come back to the same broken address and the wall has a chalk ✕ and *YOU* wherever the listener caught you before. The map counts your visits.
 
 ## Helpful first
 
@@ -22,7 +24,8 @@ Your address *is* the level. The letters set the rhythm. Short paths get padded 
 - The explanation, the missing path and the **Home** link are plain HTML. They render before any script, and they also work with JavaScript off.
 - "Did you mean…?" matches the broken path against the portfolio's real routes, with typo tolerance (`/wrok → Work`, `/projetcs → Projects`), legacy URLs (`/certifications → Achievements`) and aliases (`/cv → Résumé`).
 - **Go home** stays visible in the top bar the whole time, in every scene, and works in a fresh tab with no history.
-- After two catches, the corridor offers to skip straight to your destination.
+- After two catches, or 40 seconds, the corridor offers to skip straight to your destination.
+- Walking without listening never pays: hold → the whole way and the listener starts hunting you instead of the last creak.
 
 ## Side quests
 
@@ -32,7 +35,7 @@ Your address *is* the level. The letters set the rhythm. Short paths get padded 
 | It knows the way back | Typo-tolerant route matching against the portfolio inventory ([`PORTFOLIO-ROUTES.md`](PORTFOLIO-ROUTES.md)). |
 | Sound, with a mute | Fully synthesized WebAudio: CW beacon tone and crackle, creaks, knocks, mains hum. Starts silent, and the mute toggle is always visible. |
 | Works offline | A network-first service worker. With no network, any address still gets the station, with a 404 status. |
-| A secret for the curious | Open the console, or read the notes on the bulletin board. |
+| A secret for the curious | Open the console, or read the notes on the bulletin board. Answer it and a third door opens. |
 | Lost in three languages | English, हिन्दी, Español (toggle in the top bar). |
 
 ## Accessibility & performance
@@ -43,6 +46,14 @@ Your address *is* the level. The letters set the rhythm. Short paths get padded 
 - **Slow signal** stretches the Morse timing. You can play with sound off by watching the meter, or with sound on by ear.
 - No frameworks, no build step, no third-party requests, no trackers. All art is drawn in code at low resolution and upscaled pixel-perfect.
 
+## Exits
+
+Every exit goes to the portfolio at <https://junaidahamed.runs-on.dev>. **Home** is `/`. The suggested door is whatever the broken path most likely meant, from the inventory in [`PORTFOLIO-ROUTES.md`](PORTFOLIO-ROUTES.md). The links become relative automatically if the page is ever served from the portfolio itself.
+
+## Shared guestbook (optional)
+
+Notes are templated (two dropdowns, no free text), so the guestbook can't be used to post anything unkind. Without storage, `api/notes.js` answers `{ enabled: false }` and each visitor's notes stay on their device. To share them, add **Upstash Redis** from the Vercel Marketplace to the project. It injects `KV_REST_API_URL` and `KV_REST_API_TOKEN`; redeploy and the wall starts showing other people's notes.
+
 ## Run it locally
 
 ```sh
@@ -51,6 +62,8 @@ node tools/check-404.mjs      # verifies 200/404 statuses and every asset
 node tools/check-404.mjs https://good-404-page.vercel.app
 node tools/test-routes.mjs && node tools/test-signal.mjs
 ```
+
+Open any missing path with `?debug` and the corridor can be play-tested headlessly: `const { play } = await import('/tools/preview/bot.js'); await play({ lag: 0.2 })`. Each module also has a visual harness in `tools/preview/`. In DevTools, the only console line is the night-log note; Chrome may also print its standard notice that the document returned 404, which is the point.
 
 ## How the 404 routing works
 
