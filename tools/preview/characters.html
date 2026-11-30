@@ -29,6 +29,8 @@
   <label>listener <select id="lpose">
     <option>listen</option><option>crawl</option><option>lunge</option><option>knock</option><option>reach</option><option>retreat</option>
   </select></label>
+  <label><input type="checkbox" id="hunting"> hunting</label>
+  <label><input type="checkbox" id="peek"> force peek</label>
   <span class="cap" id="headx"></span>
 </div>
 <canvas id="scene" width="480" height="270"></canvas>
@@ -36,8 +38,8 @@
 <canvas id="gallery" width="480" height="300"></canvas>
 <div class="cap">sprite sheet (static, every baked player frame + hand): walk · hold · idle+flinch · exit+hand</div>
 <canvas id="sheet" width="480" height="360"></canvas>
-<div class="cap">listener sheet: crawl · lunge · retreat · listen · knock · reach</div>
-<canvas id="lsheet" width="960" height="480"></canvas>
+<div class="cap">listener sheet: crawl · lunge · retreat · hunt · listen (alert 0 / .5 / 1, peek, peek+alert) · knock · reach</div>
+<canvas id="lsheet" width="960" height="560"></canvas>
 <!-- loupe: magnified view of any canvas region (window.loupe('sheet', x, y, w, h, zoom)) -->
 <canvas id="loupe" style="position:fixed;left:0;top:0;margin:0;display:none;z-index:9;outline:2px solid #f5a524"></canvas>
 
@@ -95,16 +97,19 @@ function drawSheets() {
   [0.05, 0.15, 0.25, 0.35, 0.5, 0.7, 0.9, 1.1].forEach((t, i) => ch.drawHand(sh, 340 + (i % 4) * 34, i < 4 ? 316 : 346, t));
 
   const ls = $('lsheet').getContext('2d');
-  ls.fillStyle = C.void; ls.fillRect(0, 0, 960, 480);
+  ls.fillStyle = C.void; ls.fillRect(0, 0, 960, 560);
   const lrow = (y, state, n, opts = {}) => {
     ls.fillStyle = C.umber2; ls.fillRect(0, y - 78, 960, 8); ls.fillStyle = C.umber1; ls.fillRect(0, y, 960, 2);
     for (let i = 0; i < n; i++) {
       const ph = opts.once ? i / (n - 1) : (i + 0.5) / n;
-      ch.drawListener(ls, 60 + i * 115, y, { state, phase: ph, facing: 1, alert: 0, t: i * 0.63 }, y - 70);
+      const extra = opts.each ? opts.each[i] : {};
+      ch.drawListener(ls, 60 + i * 115, y, { state, phase: ph, facing: 1, alert: 0, t: 0.05 + i * 0.011, hunting: !!opts.hunting, ...extra }, y - 70);
     }
   };
-  lrow(78, 'crawl', 8); lrow(158, 'lunge', 6); lrow(238, 'retreat', 8);
-  lrow(318, 'listen', 6); lrow(398, 'knock', 6, { once: true }); lrow(478, 'reach', 6, { once: true });
+  // Stop-motion timing holds frames, so sample each crawl row by its distinct frames.
+  lrow(78, 'crawl', 8); lrow(158, 'lunge', 6); lrow(238, 'retreat', 8); lrow(318, 'crawl', 8, { hunting: true });
+  lrow(398, 'listen', 5, { each: [{ alert: 0 }, { alert: 0.5 }, { alert: 1 }, { alert: 0.3, peek: true }, { alert: 1, peek: true }] });
+  lrow(478, 'knock', 6, { once: true }); lrow(558, 'reach', 6, { once: true });
 }
 drawSheets();
 
@@ -142,7 +147,7 @@ function frame(now) {
   poses.forEach((st, i) => ch.drawPlayer(sg, 44 + i * 78, FLOOR, { state: st, phase, facing, t }));
   ch.drawHand(sg, 452, FLOOR, (t % 3));
   const lp = $('lpose').value;
-  const lpose = { state: lp, phase, facing, alert, t };
+  const lpose = { state: lp, phase, facing, alert, t, hunting: $('hunting').checked, peek: $('peek').checked };
   ch.drawListener(sg, 240, GROUND, lpose, UNDER);
   // gameplay probe: head x
   const hx = ch.listenerHeadX(240, lpose);
@@ -158,7 +163,7 @@ function frame(now) {
     const fl = top + 2, un = fl + 8, gr = un + 70;
     gg.save(); gg.beginPath(); gg.rect(x, top, 240, 100); gg.clip();
     corridor(gg, x, 240, top, fl, un, gr, top + 100);
-    ch.drawListener(gg, x + 120, gr, { state: st, phase, facing, alert, t }, un);
+    ch.drawListener(gg, x + 120, gr, { state: st, phase, facing, alert, t, hunting: $('hunting').checked }, un);
     gg.restore();
   });
   requestAnimationFrame(frame);

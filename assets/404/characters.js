@@ -511,9 +511,11 @@ function renderPlayer(P) {
 /* ================================================================== */
 
 const LW = 176, LOX = 88;
+// A hint of violet in the listener's deepest shadows (falls back to ink2 until the palette has it).
+const DEEP = C.violet0 || C.ink2;
 const PALE = [C.pale0, C.pale1, C.pale2, C.pale3, C.pale4];
-const PALE_FAR = [C.ink2, C.pale0, C.pale1, C.pale2, C.pale3];
-const RAGS = [C.ink, C.ink2, C.soot, C.umber0, C.umber1, C.umber2];
+const PALE_FAR = [DEEP, C.pale0, C.pale1, C.pale2, C.pale3];
+const RAGS = [C.ink, DEEP, C.soot, C.umber0, C.umber1, C.umber2];
 const RAGS2 = [C.ink, C.ink2, C.cloth0, C.cloth1, C.cloth2];
 
 const LM = {
@@ -526,6 +528,8 @@ const LM = {
   pants: { ramp: RAGS2, base: 3, noise: 0.06, term: 0.5 },
   pantsFar: { ramp: RAGS2, base: 2, rim: 0, noise: 0.05 },
   hair: { ramp: [C.ink, C.ink2, C.soot, C.umber0], base: 1, noise: 0.3 },
+  ridge: { ramp: PALE, base: 1, rim: 1 },
+  maw: { ramp: [C.ink, C.ink2], base: 0, flat: true },
 };
 
 const L_UPPER = 24, L_FORE = 30;   // too long for a person: the elbows ride up like a spider's knees
@@ -596,15 +600,32 @@ function listenPose(breath, gap, opt = {}) {
 
 const GAITS = {
   // Slow lateral-sequence crawl: near knee, near hand, far knee, far hand.
-  crawl: { stride: 14, hip: [-17, 25], sh: [11, 27], hand: [36, 31], knee: [-15, -18], lift: 9, kneeLift: 2.5,
-    offs: [0.25, 0.75, 0, 0.5], swing: 0.27, head: [10, 6], a: 0.3, arch: 9, bob: 0.9 },
+  crawl: { stride: 14, hip: [-17, 25], sh: [11, 25], hand: [34, 30], knee: [-15, -18], lift: 9, kneeLift: 2.5,
+    offs: [0.25, 0.75, 0, 0.5], swing: 0.27, head: [10, 6], a: 0.3, arch: 9, bob: 0.9, jaw: 0, mood: 'crawl' },
   // Faster, lower, stretched trot: diagonal pairs move together.
-  lunge: { stride: 22, hip: [-20, 20], sh: [14, 20], hand: [42, 38], knee: [-17, -20], lift: 7, kneeLift: 2,
-    offs: [0.5, 0, 0, 0.5], swing: 0.42, head: [12, 3], a: 0.12, arch: 7, bob: 1.4 },
+  lunge: { stride: 22, hip: [-20, 20], sh: [14, 19], hand: [42, 38], knee: [-17, -20], lift: 7, kneeLift: 2,
+    offs: [0.5, 0, 0, 0.5], swing: 0.42, head: [12, 3], a: 0.12, arch: 7, bob: 1.4, jaw: 1, mood: 'crawl' },
   // Backing off: hips high, head hung low.
   retreat: { stride: 11, hip: [-16, 27], sh: [10, 22], hand: [30, 27], knee: [-14, -17], lift: 6, kneeLift: 2,
-    offs: [0.25, 0.75, 0, 0.5], swing: 0.27, head: [8, -3], a: -1.0, arch: 11, bob: 0.7 },
+    offs: [0.25, 0.75, 0, 0.5], swing: 0.27, head: [8, -3], a: -1.0, arch: 11, bob: 0.7, jaw: 0, mood: 'crawl' },
+  // Hunting: belly almost on the dirt, elbows jutting above the back, head cranked over
+  // so the ear points up at the boards, jaw hanging.
+  hunt: { stride: 24, hip: [-22, 15], sh: [14, 13], hand: [31, 27], knee: [-19, -22], lift: 8, kneeLift: 2,
+    offs: [0.5, 0, 0, 0.5], swing: 0.34, head: [12, 2], a: -1.05, arch: 5, bob: 0.6, jaw: 2, mood: 'cranked' },
 };
+
+// Stop-motion timing: relative hold of each baked frame. Long freezes, then a snap.
+const TIMING = {
+  crawl: [3, 1, 1, 2, 3, 1, 1, 2],
+  lunge: [2, 1, 1, 2, 1, 1],
+  retreat: [2, 1, 2, 1, 2, 1, 2, 1],
+  hunt: [5, 1, 1, 1, 5, 1, 1, 1],
+};
+const CUM = Object.fromEntries(Object.entries(TIMING).map(([k, w]) => {
+  const total = w.reduce((s, v) => s + v, 0);
+  let acc = 0;
+  return [k, w.map((v) => (acc += v) / total)];
+}));
 
 /** Limb on the ground slides back while planted, arcs forward while swinging. */
 function gaitLimb(phase, off, swing, home, stride, lift) {
@@ -628,7 +649,7 @@ function crawlPose(phase, G) {
   return {
     hip, shoulder,
     arch: [(hip[0] + shoulder[0]) / 2 - 2, Math.max(hip[1], shoulder[1]) + G.arch],
-    head: { c: add(shoulder, [G.head[0] + 0.6 * b1, G.head[1] + 0.5 * b2]), a: G.a + 0.05 * b2, mood: 'crawl' },
+    head: { c: add(shoulder, [G.head[0] + 0.6 * b1, G.head[1] + 0.5 * b2]), a: G.a + 0.05 * b2, mood: G.mood, jaw: G.jaw },
     arms: [
       { wrist: [nh.x, 3.2 + nh.lift], mode: nh.lift > 1.2 ? 'lift' : 'flat', bend: 1 },
       { wrist: [fh.x, 3.2 + fh.lift], mode: fh.lift > 1.2 ? 'lift' : 'flat', bend: 1 },
@@ -664,13 +685,14 @@ function drawLHand(f, id, wrist, arm) {
   f.capsule(id, wrist, palmEnd, 1.4, 1.2);
   // [knuckle offset, tip offset] relative to the palm end; three visible fingers + thumb.
   const F = lifted
-    ? [[[2.2, -0.6], [2.6, -4.2]], [[1.6, -0.9], [1.4, -4.6]], [[1.1, -1.4], [0.2, -4.2]], [[-1.2, -1.2], [-0.6, -3.2]]]
-    : [[[3.2, 0.9], [6.2, -1.6]], [[2.6, 0.3], [5.0, -1.6]], [[1.6, -0.2], [3.4, -1.6]], [[-1.2, -0.8], [-0.4, -1.6]]];
+    ? [[[2.4, -0.4], [3.0, -5.4]], [[1.8, -0.8], [1.6, -5.8]], [[1.2, -1.3], [0.2, -5.2]], [[-1.2, -1.2], [-0.6, -3.6]]]
+    : [[[3.8, 1.3], [8.0, -1.6]], [[3.1, 0.6], [6.5, -1.6]], [[2.0, 0], [4.6, -1.6]], [[-1.2, -0.8], [-0.4, -1.6]]];
   for (const [k, t] of F) finger([palmEnd, add(palmEnd, k), add(palmEnd, t)]);
 }
 
-function drawLArm(f, ids, shoulder, arm, sleeve) {
-  const elbow = ik(shoulder, arm.wrist, L_UPPER, L_FORE, arm.bend);
+function drawLArm(f, ids, shoulder, arm, sleeve, roof) {
+  let elbow = ik(shoulder, arm.wrist, L_UPPER, L_FORE, arm.bend);
+  if (elbow[1] > roof) elbow = ik(shoulder, arm.wrist, L_UPPER, L_FORE, -arm.bend);   // never through the boards
   f.capsule(ids.arm, shoulder, elbow, 2.3, 1.5);
   f.ellipse(ids.arm, elbow, 1.7, 1.7);                    // bony elbow
   f.capsule(ids.arm, elbow, arm.wrist, 1.5, 1.1);
@@ -685,11 +707,11 @@ function drawLArm(f, ids, shoulder, arm, sleeve) {
 
 function drawLLeg(f, ids, hip, leg) {
   const knee = leg.knee;
-  f.capsule(ids.leg, hip, knee, 4.2, 3.0);
-  const ankle = [knee[0] - 16, 2.2 + leg.knee[1] * 0.25 - 0.75];
-  f.capsule(ids.leg, knee, add(ankle, [2, 0]), 3.3, 2.4);
+  f.capsule(ids.leg, hip, knee, 3.6, 2.6);
+  const ankle = [knee[0] - 17, 2.2 + leg.knee[1] * 0.25 - 0.75];
+  f.capsule(ids.leg, knee, add(ankle, [2, 0]), 2.7, 2.0);
   f.capsule(ids.leg, add(ankle, [3.2, 0.6]), add(ankle, [1.4, 2.4]), 1);  // frayed hem
-  f.capsule(ids.foot, ankle, add(ankle, [-6.5, -1]), 1.7, 1.2);             // bare foot, sole up
+  f.capsule(ids.foot, ankle, add(ankle, [-8, -1]), 1.6, 1.0);               // long bare foot, sole up
   f.ellipse(ids.foot, add(ankle, [-0.2, 0.2]), 1.6, 1.4);
   return ankle;
 }
@@ -697,39 +719,57 @@ function drawLLeg(f, ids, hip, leg) {
 /** Key points of the head (rig space) for a head pose { c, a }. */
 function headPoints(H) {
   const R = (x, y) => add(H.c, rot([x, y], H.a));
+  if (H.mood === 'front') {
+    const F = (x, y) => add(H.c, [x, y]);
+    return { R: F, eyes: [F(-2.1, 0.8), F(2.1, 0.8)], ear: F(FRONT.earX, FRONT.earY), base: F(0, -7.6) };
+  }
   let [ex, ey] = HEAD.earC;
-  if (H.mood === 'listen') {
-    // Ear pressed up: slide it (in head space) so it crests just behind the crown.
+  if (H.mood === 'listen' || H.mood === 'cranked') {
+    // Ear pressed up (or cocked toward the boards): slide it so it crests just behind the crown.
     const top = add(H.c, crownTop(H.a));
     const ear = [top[0] - 1.4, top[1] + EAR_POKE - earExt(H.a)];
     [ex, ey] = rot(sub(ear, H.c), -H.a);
   }
   return {
     R,
-    eye: R(3.6, 1.6), brow: R(4.1, 2.9), mouth: R(5, -4.6), cheek: R(2.3, -2.5),
+    eyes: [R(3.6, 1.6)], brow: R(4.1, 2.9), mouth: R(5, -4.6), cheek: R(2.3, -2.5),
     ear: R(ex, ey), earIn: R(ex + 0.3, ey + 0.3), lobe: R(ex + 0.8, ey - 3.3),
     base: R(HEAD.base[0], HEAD.base[1]),
   };
 }
 
-/** Skull + jaw + nose + lank hair + the big ear. */
+/** Skull + jaw (dropping open by `jaw` 0..2) + nose + lank hair + the big ear. */
 function drawLHead(f, ids, H) {
   const { R, ear } = headPoints(H);
-  const a = H.a;
+  const a = H.a, j = H.jaw ?? 0;
   f.ellipse(ids.skull, R(-0.4, 0.9), HEAD.skullR[0], HEAD.skullR[1], a);       // tall narrow cranium
-  f.ellipse(ids.skull, R(3.0, -4.4), 3.8, 3.4, a);                              // sunken jaw
+  f.ellipse(ids.skull, R(3.0 - 0.4 * j, -4.4 - 1.3 * j), 3.8, 3.4, a - 0.15 * j); // sunken jaw, hanging
   f.capsule(ids.skull, R(5.4, 1.0), R(7.4, -1.8), 1.4, 0.9);                    // long nose
   f.ellipse(ids.hair, R(-3.4, 3.0), 4.0, 6.0, a + 0.2);                         // lank hair at the back
+  if (j > 0) f.ellipse(ids.maw, R(4.0, -3.4 - 0.65 * j), 2.6, 0.4 + 0.6 * j, a - 0.1 * j);   // the dark of the mouth
   f.ellipse(ids.ear, ear, HEAD.earR[0], HEAD.earR[1], a + HEAD.earTilt);
+}
+
+/** The same head turned to face the viewer: narrow skull, two ears cresting it, two sockets. */
+function drawLHeadFront(f, ids, H) {
+  const F = (x, y) => add(H.c, [x, y]);
+  const j = H.jaw ?? 0;
+  f.ellipse(ids.skull, F(0, 0.9), FRONT.skullR[0], FRONT.skullR[1]);
+  f.ellipse(ids.skull, F(0, -4.8 - 0.9 * j), 3.3, 3.0);                          // narrow chin, dropping
+  f.ellipse(ids.hair, F(0, 6.4), 4.4, 2.4);
+  f.ellipse(ids.maw, F(0, -4.0 - 0.5 * j), 1.6, 0.4 + 0.55 * j);
+  f.ellipse(ids.ear, F(-FRONT.earX, FRONT.earY), FRONT.earR[0], FRONT.earR[1], FRONT.earTilt);
+  f.ellipse(ids.ear, F(FRONT.earX, FRONT.earY), FRONT.earR[0], FRONT.earR[1], -FRONT.earTilt);
 }
 
 function renderListener(P, gap) {
   const LH = gap + 6;
   const f = new Fig(LW, LH, LOX, LH - 2);
   const farSh = add(P.shoulder, [-2.5, 1]);
+  const roof = gap - 3;
 
   // Far limbs first (darker, behind).
-  drawLArm(f, { arm: f.part(LM.skinFar), hand: f.part(LM.skinFar) }, farSh, P.arms[1], f.part(LM.shirtFar));
+  drawLArm(f, { arm: f.part(LM.skinFar), hand: f.part(LM.skinFar) }, farSh, P.arms[1], f.part(LM.shirtFar), roof);
   drawLLeg(f, { leg: f.part(LM.pantsFar), foot: f.part(LM.skinFar) }, add(P.hip, [-2, 0]), P.legs[1]);
 
   // Pelvis, ribcage under the rags, the hunched spine.
@@ -743,36 +783,55 @@ function renderListener(P, gap) {
     const root = add(s, mul(n, 5));
     f.capsule(shirt, root, add(root, add(mul(n, 2.2 + (i % 2) * 1.6), [-0.6, 0])), 0.9, 0.5);
   }
+  // The rags have split along the back: a knobbly ridge of vertebrae and one shoulder blade.
+  const ridge = f.part(LM.ridge);
+  for (let i = 4; i <= 11; i++) {
+    const tn = norm(sub(spine[i + 1], spine[i - 1])), up = [-tn[1], tn[0]];
+    const r = lerp(5.8, 6.6, (i - 3) / 9);
+    f.ellipse(ridge, add(spine[i], mul(up, r - (i % 2 ? 0.2 : 0.7))), 1.1, 1.0);
+  }
+  f.ellipse(ridge, add(spine[10], [-1.5, 2.5]), 2.8, 1.3, -0.35);
 
   const nearLeg = { leg: f.part(LM.pants), foot: f.part(LM.skin) };
   drawLLeg(f, nearLeg, P.hip, P.legs[0]);
 
   // Neck → head.
-  const hd = headPoints(P.head);
+  const H = P.head, front = H.mood === 'front';
+  const hd = headPoints(H);
   const neckRoot = add(P.shoulder, [1, 2.2]);
-  f.capsule(f.part(LM.skin), neckRoot, hd.base, 2.7, 2.0);
-  drawLHead(f, { skull: f.part(LM.bone), hair: f.part(LM.hair), ear: f.part(LM.ear) }, P.head);
+  f.capsule(f.part(LM.skin), neckRoot, hd.base, 2.4, 1.8);
+  const headIds = { skull: f.part(LM.bone), hair: f.part(LM.hair), maw: f.part(LM.maw), ear: f.part(LM.ear) };
+  (front ? drawLHeadFront : drawLHead)(f, headIds, H);
 
   // Near arm on top.
-  const elbow = drawLArm(f, { arm: f.part(LM.skin), hand: f.part(LM.skin) }, P.shoulder, P.arms[0], f.part(LM.shirt));
+  const elbow = drawLArm(f, { arm: f.part(LM.skin), hand: f.part(LM.skin) }, P.shoulder, P.arms[0], f.part(LM.shirt), roof);
 
-  // Details: hollow eye, slit mouth, cheek shadow, ear folds, neck tendon, spine knobs.
-  f.dot(hd.eye, C.pale0); f.dot(add(hd.eye, rot([-1, 0], P.head.a)), C.pale0); f.dot(hd.brow, C.pale3);
-  f.dot(hd.mouth, C.pale0); f.dot(add(hd.mouth, rot([1, 0.2], P.head.a)), C.pale0);
-  f.dot(hd.cheek, C.pale1);
-  f.dot(hd.earIn, C.pale1); f.dot(add(hd.earIn, rot([0, -1], P.head.a)), C.pale0); f.dot(hd.lobe, C.pale2);
-  const nm = vlerp(neckRoot, hd.base, 0.5);
-  f.dot(nm, C.pale1); f.dot(vlerp(neckRoot, hd.base, 0.3), C.pale1);
-  for (let i = 5; i < 12; i += 2) f.dot(add(spine[i], [0, 6]), C.umber0);          // vertebrae through the cloth
+  // Details: sunken sockets (the glint goes in at runtime), cheek hollows, ear folds, neck tendon.
+  const j = H.jaw ?? 0;
+  if (front) {
+    for (const e of hd.eyes) { f.dot(e, C.ink2); f.dot(add(e, [-1, 0]), C.ink2); f.dot(add(e, [0, 1]), C.pale0); f.dot(add(e, [-1, 1]), C.pale0); }
+    f.dot(add(H.c, [0, -1.2]), C.pale1); f.dot(add(H.c, [0.5, -2.2]), C.pale1);      // nose shadow
+    f.dot(add(H.c, [-3, -2.6]), C.pale1); f.dot(add(H.c, [3, -2.6]), C.pale1);      // cheek hollows
+    if (j === 2) f.dot(add(H.c, [-0.5, -4.2]), C.pale3);                            // one tooth
+  } else {
+    const a = H.a, e = hd.eyes[0];
+    f.dot(e, C.ink2); f.dot(add(e, rot([-1, 0], a)), C.ink2); f.dot(add(e, rot([0, -1], a)), C.pale0);
+    f.dot(hd.brow, C.pale3);
+    if (j === 0) { f.dot(hd.mouth, C.pale0); f.dot(add(hd.mouth, rot([1, 0.2], a)), C.pale0); }
+    if (j === 2) f.dot(hd.R(5.2, -3.6), C.pale3);                                   // one tooth
+    f.dot(hd.cheek, C.pale1); f.dot(add(hd.cheek, rot([0, -1], a)), C.pale0);
+    f.dot(hd.earIn, C.pale1); f.dot(add(hd.earIn, rot([0, -1], a)), C.pale0); f.dot(hd.lobe, C.pale2);
+  }
+  f.dot(vlerp(neckRoot, hd.base, 0.5), C.pale1); f.dot(vlerp(neckRoot, hd.base, 0.3), C.pale1);
   for (let i = 4; i < 11; i += 3) {                                                  // slack folds hanging off the back
-    f.dot(add(spine[i], [0.5, 1]), C.soot); f.dot(add(spine[i], [1.5, 0]), C.soot); f.dot(add(spine[i], [2.5, -1]), C.soot);
+    f.dot(add(spine[i], [0.5, -1]), C.soot); f.dot(add(spine[i], [1.5, -2]), C.soot); f.dot(add(spine[i], [2.5, -3]), C.soot);
   }
   f.dot(add(elbow, [0, 0.6]), C.pale3);
 
   const canvas = f.render();
   return {
     c: canvas, flip: mirror(canvas), base: LH - 2,
-    eye: f.pix(hd.eye), ear: hd.ear, earPix: f.pix(hd.ear), headX: hd.ear[0],
+    eyes: hd.eyes.map((e) => f.pix(e)), ear: hd.ear, earPix: f.pix(hd.ear), headX: front ? H.c[0] : hd.ear[0],
   };
 }
 
@@ -816,7 +875,33 @@ function renderHand(rise, curl, twitch) {
 /* ================================================================== */
 
 const COUNTS = { walk: 12, idle: 4, flinch: 8, exit: 8 };
-const L_COUNTS = { listen: 6, crawl: 8, lunge: 6, knock: 6, reach: 6, retreat: 8 };
+const L_COUNTS = { listen: 4, crawl: 8, lunge: 6, knock: 6, reach: 6, retreat: 8, hunt: 8 };
+
+/** While listening, the head now and then cocks sharply and snaps back. Returns -1 or which tilt (0/1). */
+function twitchAt(t, nervous) {
+  const P = nervous ? 1.7 : 3.3;
+  const k = Math.floor(t / P), h = hash32(`tw${k}`);
+  if (h % 3 === 0) return -1;                                    // some stretches stay perfectly still
+  const start = (((h >>> 4) % 100) / 100) * (P - 0.4);
+  const u = t - k * P - start;
+  return u >= 0 && u < 0.12 + ((h >>> 12) % 4) * 0.05 ? (h >>> 20) & 1 : -1;
+}
+
+/** Rarely, when it is very alert, the head turns to face the viewer for most of a second. */
+function peekAt(t) {
+  const P = 6.1, k = Math.floor(t / P), h = hash32(`pk${k}`);
+  if (h % 2) return false;
+  const u = t - k * P - (((h >>> 5) % 100) / 100) * (P - 1.2);
+  return u >= 0 && u < 0.9;
+}
+
+/** Frame index for a stop-motion timing chart. */
+function staggered(phase, cum) {
+  const p = wrap01(phase ?? 0);
+  let i = 0;
+  while (i < cum.length - 1 && p >= cum[i]) i++;
+  return i;
+}
 const FLINCH_R = [0.65, 1, 0.92, 0.78, 0.6, 0.4, 0.2, 0.05];
 
 export function createCharacters() {
@@ -837,14 +922,20 @@ export function createCharacters() {
     let set = lSets.get(gap);
     if (set) return set;
     const n = L_COUNTS;
-    const frames = (count, fn) => Array.from({ length: count }, (_, i) => renderListener(fn(i / count), gap));
+    const R = (P) => renderListener(P, gap);
+    const frames = (count, fn) => Array.from({ length: count }, (_, i) => R(fn(i / count)));
+    const JAWS = [0, 1, 2];
     set = {
-      listen: frames(n.listen, (p) => listenPose(p, gap)),
-      knock: Array.from({ length: n.knock }, (_, i) => renderListener(listenPose(0, gap, { knock: i / (n.knock - 1) }), gap)),
-      reach: Array.from({ length: n.reach }, (_, i) => renderListener(listenPose(0, gap, { reach: i / (n.reach - 1) }), gap)),
+      // [jaw][frame]: the jaw hangs further open as alert rises.
+      listen: JAWS.map((jaw) => frames(n.listen, (p) => listenPose(p, gap, { jaw }))),
+      twitch: JAWS.map((jaw) => [-0.34, 0.3].map((tilt) => R(listenPose(0.25, gap, { jaw, tilt })))),
+      peek: JAWS.map((jaw) => R(listenPose(0.25, gap, { jaw: Math.max(1, jaw), front: true }))),
+      knock: Array.from({ length: n.knock }, (_, i) => R(listenPose(0, gap, { knock: i / (n.knock - 1), jaw: 1 }))),
+      reach: Array.from({ length: n.reach }, (_, i) => R(listenPose(0, gap, { reach: i / (n.reach - 1), jaw: 2 }))),
       crawl: frames(n.crawl, (p) => crawlPose(p, GAITS.crawl)),
       lunge: frames(n.lunge, (p) => crawlPose(p, GAITS.lunge)),
       retreat: frames(n.retreat, (p) => crawlPose(p, GAITS.retreat)),
+      hunt: frames(n.hunt, (p) => crawlPose(p, GAITS.hunt)),
     };
     lSets.set(gap, set);
     return set;
@@ -875,12 +966,28 @@ export function createCharacters() {
     }
   }
 
+  /**
+   * Pick the baked frame. Optional pose fields: alert 0..1 (jaw drops, twitches get nervous,
+   * a rare peek at the viewer above 0.7), hunting (flat fast crawl, cranked head), peek (force the stare).
+   */
   function listenerFrame(pose, set) {
-    const st = set[pose.state] ? pose.state : 'listen';
-    const arr = set[st];
-    if (st === 'listen') return arr[idx((pose.t ?? 0) / 3.8, arr.length)];
-    if (st === 'knock' || st === 'reach') return arr[once(pose.phase, arr.length)];
-    return arr[idx(pose.phase, arr.length)];
+    const t = pose.t ?? 0, alert = clamp(pose.alert ?? 0, 0, 1), hunting = !!pose.hunting;
+    const jaw = hunting || alert > 0.75 ? 2 : alert > 0.35 ? 1 : 0;
+    switch (pose.state) {
+      case 'knock': return set.knock[once(pose.phase, set.knock.length)];
+      case 'reach': return set.reach[once(pose.phase, set.reach.length)];
+      case 'crawl':
+      case 'lunge':
+        if (hunting) return set.hunt[staggered(pose.phase, CUM.hunt)];
+        return set[pose.state][staggered(pose.phase, CUM[pose.state])];
+      case 'retreat': return set.retreat[staggered(pose.phase, CUM.retreat)];
+      default: {
+        if (pose.peek || (alert > 0.7 && peekAt(t))) return set.peek[jaw];
+        const tw = twitchAt(t, hunting || alert > 0.5);
+        if (tw >= 0) return set.twitch[jaw][tw];
+        return set.listen[jaw][idx(t / 3.8, set.listen[jaw].length)];
+      }
+    }
   }
 
   return {
@@ -907,17 +1014,17 @@ export function createCharacters() {
       g.drawImage(flip ? fr.flip : fr.c, X, Y);
       const t = pose.t ?? 0;
 
-      // Eye glint: faint, blinks now and then; red when it is hunting.
-      const blink = (hash32(String(Math.floor(t * 2.3))) % 9) === 0;
+      // A single pinprick in each sunken socket: dim when calm, amber when alert, red when hunting.
+      // It blinks now and then, never while hunting.
+      const alert = clamp(pose.alert ?? 0, 0, 1);
+      const hunting = !!pose.hunting || pose.state === 'lunge';
+      const blink = !hunting && (hash32(String(Math.floor(t * 2.3))) % 9) === 0;
       if (!blink) {
-        const ex = flip ? LW - 1 - fr.eye[0] : fr.eye[0];
-        const hunting = pose.state === 'lunge' || (pose.alert ?? 0) > 0.8;
-        g.fillStyle = hunting ? C.red3 : C.pale4;
-        g.fillRect(X + ex, Y + fr.eye[1], 1, 1);
+        g.fillStyle = hunting ? C.red4 : alert > 0.6 ? C.red3 : alert > 0.25 ? C.amber2 : C.pale3;
+        for (const e of fr.eyes) g.fillRect(X + (flip ? LW - 1 - e[0] : e[0]), Y + e[1], 1, 1);
       }
 
       // Alert: amber tick marks radiating from the ear.
-      const alert = clamp(pose.alert ?? 0, 0, 1);
       if (alert > 0.02) {
         const ex = X + (flip ? LW - 1 - fr.earPix[0] : fr.earPix[0]);
         const ey = Y + fr.earPix[1];
