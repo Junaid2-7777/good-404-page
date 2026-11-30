@@ -242,6 +242,66 @@ html.is-cut .loader-404 { color: var(--red3); }
 .stage-toast.is-on { opacity: 1; }
 .stage-toast.is-danger { color: var(--red4); border-left-color: var(--red3); }
 
+/* ------------------------------------------------------------------ */
+/* coach popups                                                       */
+/* ------------------------------------------------------------------ */
+
+.coach {
+  z-index: 20; margin: 0; padding: 14px 18px 14px;
+  background: rgba(13, 10, 16, .96); color: var(--bone);
+  border: 2px solid var(--amber3);
+  box-shadow: 0 0 0 2px var(--void), 0 0 24px rgba(245, 165, 36, .35), 6px 6px 0 rgba(0, 0, 0, .55);
+  text-align: center;
+  animation: pop .32s steps(4) both;
+}
+.coach[hidden] { display: none; }
+.coach-title { margin: 0; font-size: var(--fs-s); line-height: 1.25; color: var(--amber4); }
+.coach-body { margin: 8px 0 0; font-size: var(--fs-xs); line-height: 1.9; color: var(--sand); letter-spacing: .04em; }
+.coach-body p { margin: 0; }
+.coach kbd { font-size: var(--fs-xs); padding: 2px 6px; border-color: var(--amber2); color: var(--amber4); }
+.coach-close {
+  margin-top: 10px; min-height: 36px; padding: 0 12px; border: 2px solid var(--umber2); background: none;
+  color: var(--sand); font-size: var(--fs-xs); cursor: pointer; letter-spacing: .06em;
+}
+.coach-close:hover { border-color: var(--amber3); color: var(--amber4); }
+.chip-walk, .chip-stop { display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; }
+.chip-walk { color: var(--green); border: 1px solid var(--green); }
+.chip-stop { color: var(--red4); border: 1px solid var(--red4); }
+.chip-walk::before { content: ''; width: 8px; height: 8px; background: var(--green); }
+.chip-stop::before { content: ''; width: 6px; height: 6px; border: 1px solid var(--red4); }
+
+/* over the scene */
+.coach-stage { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
+.coach-stage.is-door { top: 16%; }
+.coach-stage.is-wrong { border-color: var(--red3); box-shadow: 0 0 0 2px var(--void), 0 0 24px rgba(224, 48, 58, .45), 6px 6px 0 rgba(0, 0, 0, .55); }
+
+/* the Morse plate inside the door card */
+.code { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.code-letter { font-size: var(--fs-m); line-height: 1; color: var(--bone); margin-right: 8px; }
+.sym { display: inline-block; height: 12px; background: var(--umber2); }
+.sym-dot { width: 12px; }
+.sym-dash { width: 40px; }
+.sym.is-done { background: var(--amber3); box-shadow: 0 0 10px rgba(245, 165, 36, .6); }
+.sym.is-next { background: var(--teal2); animation: blink 1s steps(1) infinite; }
+
+/* anchored to a control */
+.coach-anchor { position: fixed; top: 0; left: 0; width: max-content; max-width: min(320px, calc(100vw - 24px)); text-align: left; }
+.coach-arrow {
+  position: absolute; top: -12px; width: 0; height: 0;
+  border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 10px solid var(--amber3);
+  transform: translateX(-50%);
+}
+.coach-anchor .coach-body { margin-top: 4px; }
+
+@keyframes pop {
+  0% { opacity: 0; transform: translate(var(--tx, 0), 6px) scale(.92); }
+  100% { opacity: 1; transform: translate(var(--tx, 0), 0) scale(1); }
+}
+.coach-stage { --tx: -50%; }
+
+/* the control a coach points at gets a ring */
+.is-coached { outline: 2px solid var(--amber3); outline-offset: 4px; animation: blink 1.1s steps(1) 4; }
+
 /* scene change: a short burst of warm static */
 .stage-wrap.is-static::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -451,5 +511,10 @@ html[data-scene='corridor'] .brand { border-bottom-color: transparent; }
   .menu-item::before { left: 4px; }
   .panel-foot { margin-top: 8px; }
   .pad { margin-top: 10px; }
+  .coach { padding: 10px 12px; }
+  .coach-title { font-size: var(--fs-s); }
+  .coach-stage { top: 10%; }
+  .code-letter { font-size: var(--fs-s); }
+  .sym-dash { width: 28px; }
   .pad-btn { height: 56px; }
 }

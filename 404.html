@@ -80,6 +80,13 @@
 
         <p class="stage-caption" id="stage-caption" aria-hidden="true" hidden></p>
         <p class="stage-toast" id="stage-toast" aria-hidden="true"></p>
+
+        <!-- Coach card over the scene: how to walk, how to key the door. -->
+        <div class="coach coach-stage" id="stage-coach" hidden>
+          <p class="coach-title" id="stage-coach-title"></p>
+          <div class="coach-body" id="stage-coach-body"></div>
+          <button class="coach-close" id="stage-coach-close" type="button" data-x="gotIt">Got it</button>
+        </div>
       </div>
       </div>
 
@@ -171,6 +178,13 @@
       </form>
       <p class="notes-credit" data-i18n="credits">Made for the haX.baby 404 Hackathon.</p>
     </dialog>
+
+    <!-- Coach callout anchored to a control (the speaker). -->
+    <div class="coach coach-anchor" id="coach" hidden>
+      <span class="coach-arrow" id="coach-arrow" aria-hidden="true"></span>
+      <p class="coach-title" id="coach-title"></p>
+      <p class="coach-body" id="coach-body"></p>
+    </div>
 
     <div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
   </div>

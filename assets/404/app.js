@@ -67,15 +67,27 @@ const EXTRA = {
   en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close',
     rug: 'A rug. Your steps make no sound here.', pickup: 'You pocket a rusty bolt. Throw it (E) to lure it away.', thrown: 'Clink. It turns toward the sound.',
     lock: 'The door is locked. Key {letter} {code} — or type {letter}.', lockWrong: 'Wrong code. The handle rattles…', lockOpen: 'The lock gives.',
-    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', soundHint: 'Sound on. Press M (or the speaker) to mute.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
+    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', soundHint: 'Sound on. Press M (or the speaker) to mute.', gotIt: 'Got it',
+    coachSoundOn: 'Sound is on', coachSoundOnBody: 'Mute it here — or press M.', coachSoundOff: 'Sound is off', coachSoundOffBody: 'The crackle helps. Turn it on here — or press M.',
+    coachMoveTitle: 'Hold → (or D) to walk', coachMoveTitleTouch: 'Hold ▶ to walk', coachMoveAlt: 'You can also press and hold the scene.',
+    coachWalk: 'WALK', coachWalkWhen: 'while it crackles', coachStop: 'STOP', coachStopWhen: 'when it goes quiet', coachMeter: 'Watch the signal meter above.',
+    coachDoorTitle: 'Key {letter} to open the door', coachDoorHow: 'Hold Space: short = · long = −', coachDoorHowTouch: 'Hold the key button: short = · long = −', coachDoorType: 'or type {letter}', coachDoorWrong: 'Wrong code — the handle rattles. Try again.', throwBtn: 'Throw a bolt', hunted: 'HUNTED', lockHint: 'Locked. Key {letter} {code} on the telegraph (Space), or type {letter}.' },
   hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें',
     rug: 'दरी। यहाँ क़दमों की आवाज़ नहीं होती।', pickup: 'आपने एक ज़ंग लगा बोल्ट उठाया। उसे भटकाने के लिए फेंकें (E)।', thrown: 'खनक। वह आवाज़ की ओर मुड़ता है।',
     lock: 'दरवाज़ा बंद है। {letter} {code} टैप करें — या {letter} टाइप करें।', lockWrong: 'ग़लत कोड। हैंडल खड़खड़ाया…', lockOpen: 'ताला खुल गया।',
-    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', soundHint: 'आवाज़ चालू है। म्यूट करने के लिए M (या स्पीकर) दबाएँ।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
+    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', soundHint: 'आवाज़ चालू है। म्यूट करने के लिए M (या स्पीकर) दबाएँ।', gotIt: 'समझ गया',
+    coachSoundOn: 'आवाज़ चालू है', coachSoundOnBody: 'यहाँ म्यूट करें — या M दबाएँ।', coachSoundOff: 'आवाज़ बंद है', coachSoundOffBody: 'खड़खड़ मदद करती है। यहाँ चालू करें — या M दबाएँ।',
+    coachMoveTitle: 'चलने के लिए → (या D) दबाए रखें', coachMoveTitleTouch: 'चलने के लिए ▶ दबाए रखें', coachMoveAlt: 'आप दृश्य को दबाए भी रख सकते हैं।',
+    coachWalk: 'चलें', coachWalkWhen: 'जब खड़खड़ हो', coachStop: 'रुकें', coachStopWhen: 'जब सन्नाटा हो', coachMeter: 'ऊपर सिग्नल मीटर देखें।',
+    coachDoorTitle: 'दरवाज़ा खोलने के लिए {letter} टैप करें', coachDoorHow: 'Space दबाए रखें: छोटा = · लंबा = −', coachDoorHowTouch: 'की बटन दबाए रखें: छोटा = · लंबा = −', coachDoorType: 'या {letter} टाइप करें', coachDoorWrong: 'ग़लत कोड — हैंडल खड़खड़ाया। फिर कोशिश करें।', throwBtn: 'बोल्ट फेंकें', hunted: 'शिकार', lockHint: 'बंद है। टेलीग्राफ़ पर {letter} {code} टैप करें (Space), या {letter} टाइप करें।' },
   es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar',
     rug: 'Una alfombra. Aquí tus pasos no suenan.', pickup: 'Te guardas un perno oxidado. Lánzalo (E) para despistarlo.', thrown: 'Clinc. Se gira hacia el sonido.',
     lock: 'La puerta está cerrada. Teclea {letter} {code} — o escribe {letter}.', lockWrong: 'Código incorrecto. El picaporte traquetea…', lockOpen: 'La cerradura cede.',
-    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', soundHint: 'Sonido activado. Pulsa M (o el altavoz) para silenciar.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
+    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', soundHint: 'Sonido activado. Pulsa M (o el altavoz) para silenciar.', gotIt: 'Entendido',
+    coachSoundOn: 'El sonido está activado', coachSoundOnBody: 'Siléncialo aquí — o pulsa M.', coachSoundOff: 'El sonido está apagado', coachSoundOffBody: 'La estática ayuda. Actívalo aquí — o pulsa M.',
+    coachMoveTitle: 'Mantén → (o D) para caminar', coachMoveTitleTouch: 'Mantén ▶ para caminar', coachMoveAlt: 'También puedes mantener pulsada la escena.',
+    coachWalk: 'CAMINA', coachWalkWhen: 'mientras crepita', coachStop: 'PARA', coachStopWhen: 'cuando calla', coachMeter: 'Mira el medidor de señal arriba.',
+    coachDoorTitle: 'Teclea {letter} para abrir la puerta', coachDoorHow: 'Mantén Espacio: corto = · largo = −', coachDoorHowTouch: 'Mantén el botón: corto = · largo = −', coachDoorType: 'o escribe {letter}', coachDoorWrong: 'Código incorrecto — el picaporte traquetea. Otra vez.', throwBtn: 'Lanzar perno', hunted: 'CAZADO', lockHint: 'Cerrada. Teclea {letter} {code} en el telégrafo (Espacio), o escribe {letter}.' },
 };
 const tx = (key, params) => {
   const table = EXTRA[getLang()] || EXTRA.en;
@@ -315,6 +327,7 @@ function say(text, { danger = false, toast = true, key = text } = {}) {
 
 const DANGER = new Set(['creak', 'near', 'caught', 'lockWrong', 'hunt']);
 const APP_EVENTS = new Set(['rug', 'pickup', 'thrown', 'lock', 'lockWrong', 'lockOpen', 'hunt']);
+const QUIET_EVENTS = new Set(['lock']); // the door card already says it
 const prettyCode = (code) => String(code || '').replace(/\./g, '·').replace(/-/g, '−');
 let checkpoints = 0;
 function announce(key, params) {
@@ -323,7 +336,9 @@ function announce(key, params) {
   const p = { ...(params || {}) };
   if (key === 'door' && !p.label && S.exit) p.label = exitName(S.exit);
   if (p.code) p.code = prettyCode(p.code);
+  if (key === 'lockWrong') S.lastWrong = performance.now();
   const text = APP_EVENTS.has(key) ? tx(key, p) : t(key === 'loose' ? 'looseBoard' : key, p);
+  if (QUIET_EVENTS.has(key)) { say(text, { toast: false, key }); return; }
   say(text, { danger: DANGER.has(key), key });
 }
 
@@ -333,6 +348,7 @@ function announce(key, params) {
 
 function setScene(name) {
   S.scene = name;
+  if (name !== 'corridor') hideStageCoach();
   if (name !== 'corridor' && S.audio && S.audio.heartbeat) S.audio.heartbeat(0);
   root.dataset.scene = name;
   const panel = name === 'loading' ? 'map' : name;
@@ -496,12 +512,16 @@ async function enterCorridor(exit) {
   if (S.corridor.setNotes) S.corridor.setNotes(wallNotes());
   hud.decoys = -1;
   hud.lock = '';
+  S.moveStart = undefined;
+  S.doorCoachDismissed = false;
+  hideStageCoach();
   buildMeter();
   staticFlash();
   setScene('corridor');
   el.stage.focus({ preventScroll: true });
   checkpoints = 0;
   say(t('hintWalk'), { toast: false, key: 'hint' });
+  soundOffNudge();
   // Never make anyone earn their exit: after 40 s the shortcut appears anyway.
   clearTimeout(S.skipTimer);
   S.skipTimer = setTimeout(() => { if (S.scene === 'corridor') el.skip.hidden = false; }, 40000);
@@ -647,6 +667,7 @@ function updateHud(sample) {
     hud.lock = lockKey;
     el.hint.textContent = lockKey ? tx('lockHint', { letter: h.lock.letter, code: prettyCode(h.lock.code) }) : t('hintWalk');
   }
+  updateCoach(h);
   // a heartbeat that quickens as it closes in (sound only)
   if (S.audio && S.audio.heartbeat) S.audio.heartbeat(Math.max(h.aware || 0, h.listenerNear && !sample.masked ? 0.5 : 0));
 }
@@ -657,6 +678,125 @@ function donePulses(sample) {
   let n = 0;
   for (const p of spans) if (p.letterIndex === sample.letterIndex && p.t1 <= sample.t) n++;
   return n;
+}
+
+/* ------------------------------------------------------------------ */
+/* coach popups: where the mute is, how to walk, how to key the door    */
+/* ------------------------------------------------------------------ */
+
+const touchUI = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
+const coachEl = $('coach');
+const stageCoach = { el: $('stage-coach'), title: $('stage-coach-title'), body: $('stage-coach-body'), kind: '', key: '' };
+let coachTimer = 0;
+let coachTarget = null;
+
+function h(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+/** Callout under a control, with an arrow pointing at it. */
+function coachAt(target, title, body, ms = 6500) {
+  coachTarget = target;
+  $('coach-title').textContent = title;
+  $('coach-body').textContent = body;
+  coachEl.hidden = false;
+  placeCoach();
+  target.classList.add('is-coached');
+  clearTimeout(coachTimer);
+  coachTimer = setTimeout(hideCoach, ms);
+  say(`${title}. ${body}`, { toast: false, key: 'coach-' + title });
+}
+function placeCoach() {
+  if (coachEl.hidden || !coachTarget) return;
+  const r = coachTarget.getBoundingClientRect();
+  const w = coachEl.offsetWidth;
+  const cx = r.left + r.width / 2;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
+  coachEl.style.left = `${Math.round(left)}px`;
+  coachEl.style.top = `${Math.round(r.bottom + 14)}px`;
+  $('coach-arrow').style.left = `${Math.round(cx - left)}px`;
+}
+function hideCoach() {
+  coachEl.hidden = true;
+  if (coachTarget) coachTarget.classList.remove('is-coached');
+  coachTarget = null;
+}
+addEventListener('resize', placeCoach);
+
+/** Card over the scene. `kind` lets updates replace the same card in place. */
+function showStageCoach(kind, key, build) {
+  stageCoach.kind = kind;
+  if (stageCoach.key === key && !stageCoach.el.hidden) return;
+  stageCoach.key = key;
+  stageCoach.title.textContent = '';
+  stageCoach.body.textContent = '';
+  build(stageCoach.title, stageCoach.body);
+  stageCoach.el.classList.toggle('is-door', kind === 'door');
+  if (stageCoach.el.hidden) {
+    stageCoach.el.hidden = false;
+    say(stageCoach.el.innerText.replace(/\s+/g, ' ').trim(), { toast: false, key: 'stagecoach-' + kind });
+  }
+}
+function hideStageCoach(kind) {
+  if (kind && stageCoach.kind !== kind) return;
+  stageCoach.el.hidden = true;
+  stageCoach.kind = '';
+  stageCoach.key = '';
+}
+$('stage-coach-close').addEventListener('click', () => {
+  if (stageCoach.kind === 'move') S.moveCoachDone = true;
+  if (stageCoach.kind === 'door') S.doorCoachDismissed = true;
+  hideStageCoach();
+  if (S.scene === 'corridor') el.stage.focus({ preventScroll: true });
+});
+
+function buildMoveCoach(title, body) {
+  title.textContent = touchUI() ? tx('coachMoveTitleTouch') : tx('coachMoveTitle');
+  const line = h('p');
+  line.append(h('span', 'chip-walk', tx('coachWalk')), ` ${tx('coachWalkWhen')} · `, h('span', 'chip-stop', tx('coachStop')), ` ${tx('coachStopWhen')}`);
+  body.append(line, h('p', '', tx('coachMeter')), h('p', '', tx('coachMoveAlt')));
+}
+
+function buildDoorCoach(lock, wrong) {
+  return (title, body) => {
+    title.textContent = tx('coachDoorTitle', { letter: lock.letter });
+    const code = h('div', 'code');
+    code.append(h('span', 'code-letter', lock.letter));
+    const entered = lock.entered || '';
+    [...lock.code].forEach((ch, i) => {
+      const cls = 'sym ' + (ch === '-' ? 'sym-dash' : 'sym-dot') + (i < entered.length ? ' is-done' : i === entered.length ? ' is-next' : '');
+      code.append(h('span', cls));
+    });
+    body.append(code);
+    if (wrong) body.append(h('p', '', tx('coachDoorWrong')));
+    body.append(h('p', '', touchUI() ? tx('coachDoorHowTouch') : tx('coachDoorHow')));
+    if (!touchUI()) body.append(h('p', '', tx('coachDoorType', { letter: lock.letter })));
+  };
+}
+
+/** Per-frame: decide which scene card (if any) should be up. */
+function updateCoach(hudState) {
+  const h0 = hudState || {};
+  // door first: the most specific instruction wins
+  if (h0.lock && !h0.lock.open && !S.doorCoachDismissed) {
+    const wrong = !!(h0.lock.wrong || h0.lock.wrongT > 0) || S.lastWrong > performance.now() - 1400;
+    showStageCoach('door', `${h0.lock.letter}|${h0.lock.entered || ''}|${wrong}`, buildDoorCoach(h0.lock, wrong));
+    stageCoach.el.classList.toggle('is-wrong', wrong);
+    return;
+  }
+  if (stageCoach.kind === 'door') hideStageCoach('door');
+  // how to walk: after the opening shot, until the visitor has really moved
+  if (!S.moveCoachDone && !h0.intro) {
+    if ((h0.progress || 0) > (S.moveStart ?? (S.moveStart = h0.progress || 0)) + 0.035) {
+      S.moveCoachDone = true;
+      hideStageCoach('move');
+      return;
+    }
+    showStageCoach('move', 'move-' + getLang(), buildMoveCoach);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -938,15 +1078,24 @@ async function setSound(on, { remember = true } = {}) {
   if (remember) { try { localStorage.setItem(MUTE_KEY, S.audio.enabled ? '0' : '1'); } catch { /* private mode */ } }
 }
 
-el.sound.addEventListener('click', () => setSound(!(S.audio && S.audio.enabled)));
+el.sound.addEventListener('click', () => { hideCoach(); setSound(!(S.audio && S.audio.enabled)); });
 
 /** Called from the click on "Find your way back": that gesture is what lets sound start. */
 function soundOnPlay() {
   if (S.audio && S.audio.enabled) return;
   if (prefersSilence()) return;
   setSound(true, { remember: false }).then(() => {
-    if (S.audio && S.audio.enabled) say(tx('soundHint'), { key: 'soundHint' });
+    if (S.audio && S.audio.enabled) coachAt(el.sound, tx('coachSoundOn'), tx('coachSoundOnBody'));
   });
+}
+
+/** In the corridor with sound off: point at the speaker once per visit. */
+function soundOffNudge() {
+  if (S.soundNudged || (S.audio && S.audio.enabled)) return;
+  S.soundNudged = true;
+  setTimeout(() => {
+    if (S.scene === 'corridor' && !(S.audio && S.audio.enabled)) coachAt(el.sound, tx('coachSoundOff'), tx('coachSoundOffBody'), 7000);
+  }, 1800);
 }
 
 el.lang.addEventListener('click', () => {
