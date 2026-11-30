@@ -17,7 +17,13 @@ const UNIT_NORMAL = 0.12;
 const UNIT_SLOW = 0.18;
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+// Resolves on the next frame, or after 60 ms when the tab is hidden (rAF paused).
+const nextFrame = () => new Promise((r) => {
+  let done = false;
+  const go = () => { if (!done) { done = true; r(); } };
+  requestAnimationFrame(go);
+  setTimeout(go, 60);
+});
 const root = document.documentElement;
 
 // UI strings that are not part of the shared i18n table.
@@ -770,8 +776,8 @@ function unlockSecret() {
   const first = !S.secret;
   S.secret = true;
   say(t('sosHeard'), { danger: true, key: 'sos' });
-  // The floor answers ··· −−− ··· (sound only when enabled).
-  if (S.audio && S.audio.enabled) {
+  // The floor answers ··· −−− ··· (the corridor plays its own knocks in sync with the animation).
+  if (S.audio && S.audio.enabled && !(S.scene === 'corridor' && S.corridor)) {
     const u = 150;
     const pattern = ['dot', 'dot', 'dot', 'gap', 'dash', 'dash', 'dash', 'gap', 'dot', 'dot', 'dot'];
     let at = 400;

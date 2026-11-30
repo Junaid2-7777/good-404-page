@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 · corridor harness</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #050405; color: #f1e6d6; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+  .controls { padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  input[type=text] { width: 140px; background: #15100d; color: inherit; border: 1px solid #4f3d2c; padding: 2px 4px; }
+  button, select { background: #2a2019; color: inherit; border: 1px solid #6a5238; padding: 2px 8px; font: inherit; }
+  button[aria-pressed=true] { background: #9a5212; }
+  canvas[hidden] { display: none; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; margin: 6px 12px; }
+  .cap { padding: 0 12px; color: #a88a5c; }
+  #dbg { margin: 0 12px; padding: 6px 8px; background: #12090c; border: 1px solid #2a2019; white-space: pre; font-size: 12px; min-height: 9em; }
+  #ann { color: #f5a524; }
+</style>
+</head>
+<body>
+<div class="controls">
+  <strong>corridor.js</strong>
+  <span class="cap">←/→ or A/D walk · S secret answer · R restart</span>
+</div>
+<div class="controls">
+  <label>path <input type="text" id="path" value="/wrok"></label>
+  <label>exit <select id="exit">
+    <option value="work">Work · /#projects</option>
+    <option value="home">Home · /</option>
+    <option value="long">long · /#work-draintracer-extended</option>
+  </select></label>
+  <span>aspect <button id="a169" aria-pressed="true">16:9</button> <button id="a43" aria-pressed="false">4:3</button></span>
+  <label>zoom <select id="zoom"><option>1</option><option selected>2</option><option>3</option></select></label>
+  <label><input type="checkbox" id="rm"> reduced motion</label>
+  <label><input type="checkbox" id="auto"> autoplay bot</label>
+  <label><input type="checkbox" id="notes"> chalk notes</label>
+  <button id="sound" aria-pressed="false">sound</button>
+  <button id="sos">SOS answer</button>
+  <button id="restart">restart</button>
+</div>
+<canvas id="view" width="480" height="270"></canvas>
+<div class="controls"><span id="ann">announce: —</span></div>
+<pre id="dbg"></pre>
+<div class="controls">
+  <label>loupe x <input type="range" id="lx" min="0" max="360" value="0"></label>
+  <label>y <input type="range" id="ly" min="0" max="170" value="0"></label>
+  <label><input type="checkbox" id="loupeOn"> 4× loupe</label>
+</div>
+<canvas id="loupe" width="480" height="400" hidden></canvas>
+
+<script type="module">
+import { createCorridor } from '/assets/404/corridor.js';
+
+const params = new URLSearchParams(location.search);
+const useStubs = params.has('stubs');
+const stubs = await import('./corridor-stubs.js');
+const sig = useStubs ? null : await import('/assets/404/signal.js');
+const charsMod = useStubs ? stubs : await import('/assets/404/characters.js');
+const audioMod = useStubs ? null : await import('/assets/404/audio.js');
+
+const EXITS = {
+  work: { label: 'Work', path: '/#projects', href: '#' },
+  home: { label: 'Home', path: '/', href: '#' },
+  long: { label: 'DrainTracer', path: '/#work-draintracer-extended', href: '#' },
+};
+
+const $ = (id) => document.getElementById(id);
+const view = $('view');
+const g = view.getContext('2d');
+const characters = charsMod.createCharacters();
+
+// audio: real module (enabled by the "sound" button) wrapped so calls show in the readout
+const callLog = [];
+const counts = {};
+const realAudio = audioMod ? audioMod.createAudio() : null;
+const audio = new Proxy({}, {
+  get(_, name) {
+    return (...args) => {
+      counts[name] = (counts[name] || 0) + 1;
+      if (name !== 'crawl') { callLog.push(`${String(name)}(${args.join(',')})`); if (callLog.length > 6) callLog.shift(); }
+      if (realAudio && typeof realAudio[name] === 'function') return realAudio[name](...args);
+    };
+  },
+});
+
+let aspect = 16 / 9;
+let corridor, timeline, sigTime = 0, lastAnn = [];
+const keys = { left: false, right: false };
+
+function build() {
+  const path = $('path').value || '/';
+  let letters, seed;
+  if (sig) { const d = sig.deriveSignal(path); letters = d.letters; seed = d.seed; }
+  else { letters = stubs.stubLetters('WROK'); seed = 12345; }
+  timeline = (sig || stubs).createTimeline(letters);
+  sigTime = 0;
+  lastAnn = [];
+  corridor = createCorridor({
+    signal: { letters, seed }, timelineRef: { current: timeline },
+    exit: EXITS[$('exit').value], seed,
+    reducedMotion: $('rm').checked, characters, audio,
+    notes: $('notes').checked ? [{ text: 'Lost at /wrok. Found Work.' }, { text: 'Walk in the noise.' }, { text: 'It hears you.' }, { text: 'Stop when it goes quiet.' }, { text: 'Home is that way →' }] : [],
+    announce: (k, p) => { lastAnn.unshift(k + (p ? ' ' + JSON.stringify(p) : '')); lastAnn.length = Math.min(lastAnn.length, 4); },
+    onExit: () => { lastAnn.unshift('>>> onExit()'); setTimeout(build, 1500); },
+    onCaught: (n) => { lastAnn.unshift('>>> onCaught(' + n + ')'); },
+  });
+  window.__corridor = corridor;
+  window.__timeline = timeline;
+  resize();
+}
+
+function resize() {
+  corridor.resize(aspect);
+  view.width = corridor.width;
+  view.height = corridor.height;
+  const z = Number($('zoom').value);
+  view.style.width = corridor.width * z + 'px';
+  view.style.height = corridor.height * z + 'px';
+  g.imageSmoothingEnabled = false;
+}
+
+/* --- autoplay: walk while a letter is sounding; cross loose boards only on a dash --- */
+function bot(s) {
+  const d = corridor.debug();
+  const x = d.player.x;
+  const looseAhead = d.loose.some((bx) => bx + 24 > x - 4 && bx < x + 22);
+  if (looseAhead) return s.on && s.maskKind === 'dash';
+  return s.on || (s.masked && s.gap === 'intra');
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  if (e.key === 'ArrowLeft' || e.key === 'a') { keys.left = true; e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key === 'd') { keys.right = true; e.preventDefault(); }
+  if (e.key === 's') corridor.secretAnswer();
+  if (e.key === 'r') build();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+});
+window.addEventListener('blur', () => { keys.left = keys.right = false; });
+
+$('a169').onclick = () => { aspect = 16 / 9; $('a169').setAttribute('aria-pressed', 'true'); $('a43').setAttribute('aria-pressed', 'false'); resize(); };
+$('a43').onclick = () => { aspect = 4 / 3; $('a43').setAttribute('aria-pressed', 'true'); $('a169').setAttribute('aria-pressed', 'false'); resize(); };
+$('zoom').onchange = resize;
+for (const id of ['exit', 'rm', 'notes']) $(id).onchange = build;
+$('path').onchange = build;
+$('restart').onclick = build;
+$('sos').onclick = () => corridor.secretAnswer();
+$('sound').onclick = async () => {
+  if (!realAudio) return;
+  const on = !realAudio.enabled;
+  await realAudio.setEnabled(on);
+  if (on) realAudio.ambience('corridor');
+  $('sound').setAttribute('aria-pressed', String(on));
+};
+
+/* --- loop --- */
+let prev = performance.now(), acc = 0, frames = 0, msAvg = 0, msMax = 0, lastDbg = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - prev) / 1000);
+  prev = now;
+  // window.__paused freezes the loop so a moment can be stepped/inspected from devtools
+  if (window.__paused) { requestAnimationFrame(frame); return; }
+  const tPrev = sigTime;
+  sigTime += dt;
+  // the app drives transmit/knock audio from the timeline edges; mimic that here
+  for (const e of timeline.edges(tPrev, sigTime)) {
+    if (e.pulse.source === 'radio') audio.transmit(e.type === 'on', 'radio');
+    else if (e.type === 'on') audio.knock(e.pulse.kind);
+  }
+  const s = timeline.sample(sigTime);
+  const input = $('auto').checked ? { right: bot(s), left: false } : keys;
+  const t0 = performance.now();
+  corridor.update(dt, s, input);
+  corridor.render(g);
+  const ms = performance.now() - t0;
+  if ($('loupeOn').checked) {
+    const lc = $('loupe'), lg = lc.getContext('2d');
+    lc.hidden = false;
+    lg.imageSmoothingEnabled = false;
+    lg.drawImage(view, +$('lx').value, +$('ly').value, 120, 100, 0, 0, 480, 400);
+  } else $('loupe').hidden = true;
+  acc += ms; frames++; msMax = Math.max(msMax, ms);
+  if (now - lastDbg > 120) {
+    msAvg = acc / frames; acc = 0; frames = 0;
+    const d = corridor.debug();
+    const hud = corridor.getHud();
+    $('dbg').textContent =
+`sample   t=${s.t.toFixed(2)}/${timeline.duration.toFixed(2)}  on=${s.on}  level=${s.level.toFixed(2)}  masked=${s.masked}  maskKind=${s.maskKind}  source=${s.source}  gap=${s.gap}  letter=${s.letterIndex}
+player   x=${d.player.x}  state=${d.player.state}  phase=${d.player.phase}  checkpoint=${d.checkpoint}  cam=${d.camX}  width=${corridor.width}
+listener x=${d.listener.x}  head=${d.listener.head}  state=${d.listener.state}  target=${d.listener.target}  alert=${d.listener.alert}  patrol=${d.listener.patrol}  sos=${d.sos}
+hud      ${JSON.stringify(hud)}
+loose    ${d.loose.join(', ')}
+audio    ${callLog.join('  ')}
+counts   ${JSON.stringify(counts)}
+perf     update+render avg ${msAvg.toFixed(2)} ms  max ${msMax.toFixed(2)} ms`;
+    $('ann').textContent = 'announce: ' + (lastAnn.join('  |  ') || '—');
+    lastDbg = now;
+    msMax = 0;
+  }
+  requestAnimationFrame(frame);
+}
+
+build();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
