@@ -350,6 +350,7 @@ function setScene(name) {
   S.scene = name;
   if (name !== 'corridor') hideStageCoach();
   if (name !== 'corridor' && S.audio && S.audio.heartbeat) S.audio.heartbeat(0);
+  if (name !== 'corridor' && S.audio && S.audio.transmit) S.audio.transmit(false, 'radio');
   root.dataset.scene = name;
   const panel = name === 'loading' ? 'map' : name;
   const was = S.panel;
@@ -821,7 +822,9 @@ function step(now) {
   const prev = S.sigT;
   S.sigT += dt;
   const sample = S.timeline.sample(S.sigT);
-  if (S.audio && S.audio.enabled) {
+  // The beacon is only heard in the corridor, where it's the cue to walk;
+  // on the map and junction the theme music plays instead (the lamps still pulse).
+  if (S.audio && S.audio.enabled && S.scene === 'corridor') {
     for (const ev of S.timeline.edges(prev, S.sigT)) {
       if (ev.pulse.source === 'below') { if (ev.type === 'on') S.audio.knock(ev.pulse.kind); }
       else S.audio.transmit(ev.type === 'on', 'radio');

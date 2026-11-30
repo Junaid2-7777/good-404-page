@@ -13,7 +13,7 @@
  * Bump VERSION whenever the shipped files change.
  */
 
-const VERSION = '404-v3-2026-11-30';
+const VERSION = '404-v4-2026-11-30';
 const CACHE_PREFIX = 'station404-';
 const CACHE = CACHE_PREFIX + VERSION;
 
