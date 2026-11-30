@@ -21,13 +21,17 @@ const { createHash } = require('node:crypto');
 const MAX_INDEX = 63; // accepted range for a and b (NOTE_PARTS may grow up to 64 entries)
 const SHOW = 12; // notes returned by GET
 const KEEP = 200; // notes kept in the list
-const RATE_SECONDS = 20; // one note per visitor per 20 s
+const RATE_SECONDS = 300; // one note per visitor per 5 minutes
+const DAILY_MAX = 3; // notes per visitor per day
+const HOURLY_MAX = 60; // notes per hour from everyone together (flood guard)
 const TIMEOUT_MS = 4000;
 const MAX_BODY = 1024; // bytes
 
 const KEY_LIST = 'station404:notes';
 const KEY_TOTAL = 'station404:notes:total';
 const KEY_RATE = 'station404:rate:';
+const KEY_DAY = 'station404:day:';
+const KEY_HOUR = 'station404:hour';
 
 /** Upstash REST credentials, or null when the guestbook is not configured. */
 function redisConfig() {
@@ -100,7 +104,7 @@ async function readBody(req) {
   return JSON.parse(raw || '{}');
 }
 
-/** Short salted hash of the caller's IP: enough for a 20 s rate limit, useless for tracking. */
+/** Short salted hash of the caller's IP: enough for rate limits, useless for tracking. */
 function visitorKey(req) {
   const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const ip = fwd || String(req.headers['x-real-ip'] || '') || (req.socket && req.socket.remoteAddress) || 'unknown';
@@ -127,9 +131,29 @@ async function add(cfg, req, body) {
   const b = toIndex(body && body.b);
   if (a === null || b === null) return { ok: false, reason: 'invalid', enabled: true };
 
+  // The same words as the newest note on the wall: refuse the echo.
+  const latest = parseNote(await redis(cfg, ['LINDEX', KEY_LIST, '0']));
+  if (latest && latest.a === a && latest.b === b) return { ok: false, reason: 'duplicate', enabled: true };
+
+  const who = visitorKey(req);
   // SET key NX EX → 'OK' the first time, null while the window is still open.
-  const fresh = await redis(cfg, ['SET', KEY_RATE + visitorKey(req), '1', 'NX', 'EX', String(RATE_SECONDS)]);
-  if (fresh !== 'OK') return { ok: false, reason: 'slow', enabled: true };
+  const fresh = await redis(cfg, ['SET', KEY_RATE + who, '1', 'NX', 'EX', String(RATE_SECONDS)]);
+  if (fresh !== 'OK') return { ok: false, reason: 'slow', enabled: true, retryIn: RATE_SECONDS };
+
+  // Per-visitor daily cap and an overall hourly cap. SET … NX EX creates each
+  // counter with its expiry once; INCR keeps that expiry (works on any Redis).
+  const [, today, , hour] = await redis(
+    cfg,
+    [
+      ['SET', KEY_DAY + who, '0', 'EX', '86400', 'NX'],
+      ['INCR', KEY_DAY + who],
+      ['SET', KEY_HOUR, '0', 'EX', '3600', 'NX'],
+      ['INCR', KEY_HOUR],
+    ],
+    true
+  );
+  if (Number(today) > DAILY_MAX) return { ok: false, reason: 'limit', enabled: true };
+  if (Number(hour) > HOURLY_MAX) return { ok: false, reason: 'busy', enabled: true };
 
   const note = { a, b, ts: Date.now() };
   const [, , total] = await redis(

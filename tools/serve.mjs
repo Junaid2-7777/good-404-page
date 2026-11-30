@@ -76,6 +76,9 @@ const server = createServer(async (req, res) => {
       if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a > 63 || b > 63) {
         return send(res, 200, JSON.stringify({ ok: false, reason: 'invalid' }), TYPES['.json']);
       }
+      if (notes[0] && notes[0].a === a && notes[0].b === b) {
+        return send(res, 200, JSON.stringify({ ok: false, reason: 'duplicate', enabled: true }), TYPES['.json']);
+      }
       notes.unshift({ a, b, ts: Date.now() });
       notes.length = Math.min(notes.length, 50);
       return send(res, 200, JSON.stringify({ ok: true, enabled: true }), TYPES['.json']);

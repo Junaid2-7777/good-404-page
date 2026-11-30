@@ -67,7 +67,7 @@ const EXTRA = {
   en: { stepBack: 'Step back', walk: 'Walk forward', key: 'Telegraph key — tap Morse', offAir: 'The station is off air. The way home still works.', languageIs: 'Language: {name}', slow: 'Slow down. The note will keep.', remembers: 'The station remembers you. Visit {n}.', visit: 'VISIT', skipLink: 'Skip to the way home', firstHalf: 'First half', secondHalf: 'Second half', close: 'Close',
     rug: 'A rug. Your steps make no sound here.', pickup: 'You pocket a rusty bolt. Throw it (E) to lure it away.', thrown: 'Clink. It turns toward the sound.',
     lock: 'The door is locked. Key {letter} {code} — or type {letter}.', lockWrong: 'Wrong code. The handle rattles…', lockOpen: 'The lock gives.',
-    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', soundHint: 'Sound on. Press M (or the speaker) to mute.', gotIt: 'Got it',
+    hunt: 'It is hunting you. Stand still.', trySlow: 'Hard call sign? Try Slow signal.', noteCooldown: 'You just left a note. You can leave another in {n} min.', noteDaily: 'That is plenty of notes for today. Let someone else have a turn.', noteDup: 'Someone just left those exact words. Pick different ones.', noteBusy: 'The floor is crowded right now. Try again later.', soundHint: 'Sound on. Press M (or the speaker) to mute.', gotIt: 'Got it',
     coachSoundOn: 'Sound is on', coachSoundOnBody: 'Mute it here — or press M.', coachSoundOff: 'Sound is off', coachSoundOffBody: 'The crackle helps. Turn it on here — or press M.',
     coachMoveTitle: 'Hold → (or D) to walk', coachMoveTitleTouch: 'Hold ▶ to walk', coachMoveAlt: 'You can also press and hold the scene.',
     coachWalk: 'WALK', coachWalkWhen: 'while it crackles', coachStop: 'STOP', coachStopWhen: 'when it goes quiet', coachMeter: 'Watch the signal meter above.',
@@ -75,7 +75,7 @@ const EXTRA = {
   hi: { stepBack: 'पीछे हटें', walk: 'आगे चलें', key: 'टेलीग्राफ़ की — मोर्स टैप करें', offAir: 'स्टेशन बंद है। घर का रास्ता अब भी खुला है।', languageIs: 'भाषा: {name}', slow: 'थोड़ा रुकिए। नोट कहीं नहीं जाएगा।', remembers: 'स्टेशन आपको पहचानता है। यह आपकी {n}वीं यात्रा है।', visit: 'यात्रा', skipLink: 'सीधे घर के रास्ते पर जाएँ', firstHalf: 'पहला हिस्सा', secondHalf: 'दूसरा हिस्सा', close: 'बंद करें',
     rug: 'दरी। यहाँ क़दमों की आवाज़ नहीं होती।', pickup: 'आपने एक ज़ंग लगा बोल्ट उठाया। उसे भटकाने के लिए फेंकें (E)।', thrown: 'खनक। वह आवाज़ की ओर मुड़ता है।',
     lock: 'दरवाज़ा बंद है। {letter} {code} टैप करें — या {letter} टाइप करें।', lockWrong: 'ग़लत कोड। हैंडल खड़खड़ाया…', lockOpen: 'ताला खुल गया।',
-    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', soundHint: 'आवाज़ चालू है। म्यूट करने के लिए M (या स्पीकर) दबाएँ।', gotIt: 'समझ गया',
+    hunt: 'वह आपका शिकार कर रहा है। रुक जाइए।', trySlow: 'मुश्किल कॉल साइन? धीमा सिग्नल आज़माएँ।', noteCooldown: 'आपने अभी एक नोट छोड़ा है। अगला {n} मिनट में छोड़ सकते हैं।', noteDaily: 'आज के लिए इतने नोट काफ़ी हैं। किसी और को भी मौक़ा दीजिए।', noteDup: 'किसी ने अभी यही शब्द छोड़े हैं। कुछ और चुनें।', noteBusy: 'अभी फ़र्श पर भीड़ है। थोड़ी देर बाद कोशिश करें।', soundHint: 'आवाज़ चालू है। म्यूट करने के लिए M (या स्पीकर) दबाएँ।', gotIt: 'समझ गया',
     coachSoundOn: 'आवाज़ चालू है', coachSoundOnBody: 'यहाँ म्यूट करें — या M दबाएँ।', coachSoundOff: 'आवाज़ बंद है', coachSoundOffBody: 'खड़खड़ मदद करती है। यहाँ चालू करें — या M दबाएँ।',
     coachMoveTitle: 'चलने के लिए → (या D) दबाए रखें', coachMoveTitleTouch: 'चलने के लिए ▶ दबाए रखें', coachMoveAlt: 'आप दृश्य को दबाए भी रख सकते हैं।',
     coachWalk: 'चलें', coachWalkWhen: 'जब खड़खड़ हो', coachStop: 'रुकें', coachStopWhen: 'जब सन्नाटा हो', coachMeter: 'ऊपर सिग्नल मीटर देखें।',
@@ -83,7 +83,7 @@ const EXTRA = {
   es: { stepBack: 'Retroceder', walk: 'Avanzar', key: 'Manipulador telegráfico — toca Morse', offAir: 'La estación está fuera del aire. El camino a casa sigue abierto.', languageIs: 'Idioma: {name}', slow: 'Más despacio. La nota no se va.', remembers: 'La estación te recuerda. Visita {n}.', visit: 'VISITA', skipLink: 'Saltar al camino a casa', firstHalf: 'Primera mitad', secondHalf: 'Segunda mitad', close: 'Cerrar',
     rug: 'Una alfombra. Aquí tus pasos no suenan.', pickup: 'Te guardas un perno oxidado. Lánzalo (E) para despistarlo.', thrown: 'Clinc. Se gira hacia el sonido.',
     lock: 'La puerta está cerrada. Teclea {letter} {code} — o escribe {letter}.', lockWrong: 'Código incorrecto. El picaporte traquetea…', lockOpen: 'La cerradura cede.',
-    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', soundHint: 'Sonido activado. Pulsa M (o el altavoz) para silenciar.', gotIt: 'Entendido',
+    hunt: 'Te está cazando. Quédate quieto.', trySlow: '¿Indicativo difícil? Prueba la señal lenta.', noteCooldown: 'Acabas de dejar una nota. Podrás dejar otra en {n} min.', noteDaily: 'Ya son bastantes notas por hoy. Deja que otro tenga su turno.', noteDup: 'Alguien acaba de dejar esas mismas palabras. Elige otras.', noteBusy: 'El suelo está lleno ahora mismo. Inténtalo más tarde.', soundHint: 'Sonido activado. Pulsa M (o el altavoz) para silenciar.', gotIt: 'Entendido',
     coachSoundOn: 'El sonido está activado', coachSoundOnBody: 'Siléncialo aquí — o pulsa M.', coachSoundOff: 'El sonido está apagado', coachSoundOffBody: 'La estática ayuda. Actívalo aquí — o pulsa M.',
     coachMoveTitle: 'Mantén → (o D) para caminar', coachMoveTitleTouch: 'Mantén ▶ para caminar', coachMoveAlt: 'También puedes mantener pulsada la escena.',
     coachWalk: 'CAMINA', coachWalkWhen: 'mientras crepita', coachStop: 'PARA', coachStopWhen: 'cuando calla', coachMeter: 'Mira el medidor de señal arriba.',
@@ -377,6 +377,7 @@ function setScene(name) {
     el.stage.removeAttribute('tabindex');
   }
   if (S.audio) S.audio.ambience(name === 'corridor' ? 'corridor' : name === 'cut' ? 'off' : 'map');
+  syncMusic();
   setStageAspect();
 }
 
@@ -895,7 +896,7 @@ async function load() {
   const intro = S.map.intro();
   if (S.visits >= 2) setTimeout(() => say(tx('remembers', { n: S.visits }), { key: 'remembers', toast: false }), 900);
 
-  audioP.then((m) => { if (!S.audio) S.audio = m.createAudio(); }).catch(() => {});
+  audioP.then((m) => { if (!S.audio) S.audio = m.createAudio(); syncMusic(); }).catch(() => {});
 
   // The corridor's sprites and art bake off the critical path.
   S.gameLoaded = Promise.all([charsP, corridorP]).then(([charMod, corridorMod]) => new Promise((resolve) => {
@@ -1068,7 +1069,7 @@ const prefersSilence = () => { try { return localStorage.getItem(MUTE_KEY) === '
 
 async function setSound(on, { remember = true } = {}) {
   if (!S.audio) {
-    try { S.audio = (await import('./audio.js')).createAudio(); } catch { return; }
+    try { S.audio = (await import('./audio.js')).createAudio(); syncMusic(); } catch { return; }
   }
   await S.audio.setEnabled(on);
   el.sound.setAttribute('aria-pressed', String(S.audio.enabled));
@@ -1079,6 +1080,11 @@ async function setSound(on, { remember = true } = {}) {
 }
 
 el.sound.addEventListener('click', () => { hideCoach(); setSound(!(S.audio && S.audio.enabled)); });
+
+/** The theme plays on the map and junction (once sound is on), never in the corridor. */
+function syncMusic() {
+  if (S.audio && S.audio.music) S.audio.music(S.scene === 'map' || S.scene === 'junction' || S.scene === 'loading');
+}
 
 /** Called from the click on "Find your way back": that gesture is what lets sound start. */
 function soundOnPlay() {
@@ -1249,19 +1255,63 @@ async function loadNotes() {
   renderNotes();
 }
 
+/* Anti-spam: one note every 5 minutes, three a day, never twice in a row the same (the server enforces it too). */
+const NOTE_COOLDOWN = 5 * 60 * 1000;
+const NOTE_DAILY = 3;
+function noteLog() {
+  try {
+    const log = JSON.parse(localStorage.getItem('404-note-log') || '[]').filter((t) => typeof t === 'number' && Date.now() - t < 864e5);
+    return log;
+  } catch { return []; }
+}
+function noteBlocked() {
+  const log = noteLog();
+  const last = log.length ? Math.max(...log) : 0;
+  if (Date.now() - last < NOTE_COOLDOWN) return tx('noteCooldown', { n: Math.max(1, Math.ceil((NOTE_COOLDOWN - (Date.now() - last)) / 60000)) });
+  if (log.length >= NOTE_DAILY) return tx('noteDaily');
+  return '';
+}
+function logNote() {
+  try { localStorage.setItem('404-note-log', JSON.stringify([...noteLog(), Date.now()])); } catch { /* private mode */ }
+}
+const noteSend = el.notesForm.querySelector('.notes-send');
+function syncNoteButton(explain = true) {
+  const why = noteBlocked();
+  noteSend.disabled = !!why || !!S.noteSending;
+  noteSend.setAttribute('aria-disabled', String(noteSend.disabled));
+  if (why && explain && !S.noteSending) el.notesStatus.textContent = why;
+}
+$('notes-open').addEventListener('click', () => syncNoteButton());
+setInterval(() => { if (notesDialog.open) syncNoteButton(false); }, 15000);
+
 el.notesForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (S.noteSending) return;
+  const why = noteBlocked();
+  if (why) { el.notesStatus.textContent = why; syncNoteButton(); return; }
   const a = Number(el.noteA.value), b = Number(el.noteB.value);
+  if (S.notes[0] && S.notes[0].a === a && S.notes[0].b === b) { el.notesStatus.textContent = tx('noteDup'); return; }
   const note = { a, b, ts: Date.now() };
   let saved = false;
-  if (S.notesEnabled) {
-    try {
-      const res = await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ a, b }) });
-      const data = res.ok ? await res.json() : null;
-      if (data && data.ok) saved = true;
-      else if (data && data.reason === 'slow') { el.notesStatus.textContent = tx('slow'); return; }
-    } catch { /* fall through to local */ }
+  S.noteSending = true;
+  syncNoteButton();
+  try {
+    if (S.notesEnabled) {
+      try {
+        const res = await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ a, b }) });
+        const data = res.ok ? await res.json() : null;
+        if (data && data.ok) saved = true;
+        else if (data && data.reason) {
+          const msg = { slow: tx('noteCooldown', { n: Math.ceil((data.retryIn || 300) / 60) }), limit: tx('noteDaily'), duplicate: tx('noteDup'), busy: tx('noteBusy') }[data.reason];
+          if (msg) { el.notesStatus.textContent = msg; return; }
+        }
+      } catch { /* fall through to local */ }
+    }
+  } finally {
+    S.noteSending = false;
   }
+  logNote();
+  syncNoteButton(false); // keep the "saved" message; the reason shows on the next attempt
   if (!saved) {
     const mine = [note, ...localNotes()].slice(0, 12);
     try { localStorage.setItem('404-notes', JSON.stringify(mine)); } catch { /* private mode */ }

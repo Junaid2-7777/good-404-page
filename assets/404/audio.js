@@ -17,6 +17,12 @@
 // LV values are linear peaks *before* the master gain (×0.25 at the output).
 
 const MASTER = 0.25;
+
+// Menu music: the trailer's groove, pre-rendered (tools/trailer/theme.py) as
+// 1 bar of lead-in + an 8-bar loop body (2.4 s .. 21.6 s) + 1 bar of tail.
+const MUSIC_URL = '/assets/404/audio/theme.mp3';
+const MUSIC_LOOP = [2.4, 21.6];
+const MUSIC_LV = 2.0; // the file sits at about -20 dBFS RMS; this lands it under the effects
 const LIMIT = { threshold: -12, knee: 0, ratio: 20, attack: 0.003, release: 0.25 };
 
 const LV = {
@@ -82,7 +88,12 @@ export function createAudio() {
   let amb = null;
   let heart = null; // heartbeat bus (GainNode); beats are one-shots routed into it
 
-  const want = { scene: 'off', crawl: 0, tx: false, key: false, heart: 0 }; // requested state
+  const want = { scene: 'off', crawl: 0, tx: false, key: false, heart: 0, music: false }; // requested state
+  let musicBuf = null;      // decoded theme (kept across mute/unmute)
+  let musicLoad = null;     // pending fetch+decode
+  let musicSrc = null;      // playing loop
+  let musicGain = null;     // its fader
+  let musicStopTimer = 0;
   const timers = new Set(); // ambience drip/tick timeouts
   let heartTimer = 0; // heartbeat look-ahead scheduler
   let heartNext = 0; // context time of the next lub
@@ -426,6 +437,7 @@ export function createAudio() {
     const c = ctx;
     ctx = null;
     master = roomIn = buf = radio = keyer = crawler = amb = heart = null;
+    musicSrc = musicGain = null;
     active.clear();
     applied = null;
     if (c) {
@@ -727,6 +739,53 @@ export function createAudio() {
     if (want.tx) setTx(true);
     if (want.key) gate(keyer.gate.gain, true, 0.0015, 0.004, 10);
     setHeart(want.heart);
+    if (want.music) setMusic(true);
+  }
+
+  /** Fetch and decode the theme once; resolves to the AudioBuffer or null. */
+  function loadMusic() {
+    if (musicBuf) return Promise.resolve(musicBuf);
+    if (!musicLoad) {
+      musicLoad = fetch(MUSIC_URL)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('theme'))))
+        .then((data) => new Promise((res, rej) => ctx.decodeAudioData(data, res, rej)))
+        .then((b) => { musicBuf = b; return b; })
+        .catch(() => { musicLoad = null; return null; });
+    }
+    return musicLoad;
+  }
+
+  /** Fade the menu theme in (looping) or out. */
+  function setMusic(on) {
+    if (!ctx || !master) return;
+    clearTimeout(musicStopTimer);
+    if (!on) {
+      if (musicGain) glide(musicGain.gain, 0, 0.35);
+      musicStopTimer = setTimeout(() => {
+        if (want.music || !musicSrc) return;
+        try { musicSrc.stop(); } catch { /* already stopped */ }
+        musicSrc.disconnect();
+        musicSrc = null;
+      }, 2000);
+      return;
+    }
+    if (!musicGain) {
+      musicGain = gainNode(0);
+      musicGain.connect(master);
+    }
+    if (musicSrc) { glide(musicGain.gain, MUSIC_LV, 0.6); return; }
+    loadMusic().then((b) => {
+      if (!b || !ctx || !enabled || !want.music || musicSrc) return;
+      const src = ctx.createBufferSource();
+      src.buffer = b;
+      src.loop = true;
+      src.loopStart = MUSIC_LOOP[0];
+      src.loopEnd = Math.min(MUSIC_LOOP[1], b.duration);
+      src.connect(musicGain);
+      src.start(ctx.currentTime + 0.05, MUSIC_LOOP[0]);
+      musicSrc = src;
+      glide(musicGain.gain, MUSIC_LV, 0.6);
+    });
   }
 
   /** Called once the master has faded out: zero voices, stop one-shots. */
@@ -737,6 +796,12 @@ export function createAudio() {
       p.setValueAtTime(0, t);
     }
     for (const s of active) s.kill();
+    if (musicSrc) {
+      try { musicSrc.stop(); } catch { /* already stopped */ }
+      musicSrc.disconnect();
+      musicSrc = null;
+    }
+    if (musicGain) { musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(0, t); }
   }
 
   /* ---------------------------------------------------------------- */
@@ -746,6 +811,12 @@ export function createAudio() {
   return {
     get enabled() {
       return enabled;
+    },
+
+    /** Menu music on/off. Remembered while sound is off; plays once it's on. */
+    music(on) {
+      want.music = !!on;
+      if (enabled) setMusic(want.music);
     },
 
     /**
@@ -910,8 +981,10 @@ export function createAudio() {
       ping(s, s.out, 'sine', t, 50, 50, 0, LV.thump, 0.004, 0.06);
       ping(s, s.out, 'sine', t, 100, 96, 0.1, LV.thump * 0.5, 0.004, 0.04);
 
-      // Power gone: hum winds down, radio and key fall silent, drips stop.
+      // Power gone: hum winds down, radio and key fall silent, drips stop, the music cuts.
       dead = true;
+      want.music = false;
+      if (musicGain) glide(musicGain.gain, 0, 0.015);
       stopTimers();
       const at = t + 0.02;
       glide(amb.hum.frequency, 30, 0.45, at);

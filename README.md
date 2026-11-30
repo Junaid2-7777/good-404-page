@@ -58,7 +58,7 @@ Made for the [haX.baby 404 Hackathon](https://hax.baby/hack404/problem) · Haunt
 - **Short paths get help from below.** `/wo` is only two letters, so the missing ones are *knocked from under the floor*.
 - **The station remembers you.** Come back to the same broken link and the wall has a chalk ✕ *YOU* everywhere it caught you last time. The map stamps your visit count too.
 - **There's a secret.** Open the browser console, or read the notes pinned on the corridor's bulletin board. Answer it and a third door appears.
-- **Notes for the next lost soul.** Leave a (templated, always-kind) note under the floor. Other visitors see it chalked on the corridor wall.
+- **Notes for the next lost soul.** Leave a (templated, always-kind) note under the floor. Other visitors see it chalked on the corridor wall. No spamming: one note every 5 minutes, three a day, and never the same words twice in a row.
 - **It works offline**, and it speaks **English, हिन्दी and Español**.
 
 ## Helpful first (the boring-but-important bit)
@@ -91,7 +91,7 @@ A 404 page's real job is getting you unlost, so the game never gets in the way:
 - **No framework, no build step.** Plain ES modules served as static files.
 - **Every pixel is drawn in code** at low resolution and scaled up crisp: the 404-shaped map, the corridor, both characters. Only colours from one palette.
 - **A hand-made pixel font** ([`font/`](assets/404/font)) used by both the canvas and the page text.
-- **Every sound is synthesized** with WebAudio: the CW beacon, crackle, creaks, knocks, the heartbeat, the breaker.
+- **Every sound is synthesized** with WebAudio: the CW beacon, crackle, creaks, knocks, the heartbeat, the breaker. The menu plays the trailer's chiptune theme (rendered by [`tools/trailer/theme.py`](tools/trailer/theme.py)) once you turn sound on, and fades out when you enter the corridor.
 - **The trailer is rendered from the real game.** [`tools/trailer/`](tools/trailer) drives the actual modules frame by frame, scores them with a synthesized soundtrack, and muxes the MP4 with ffmpeg.
 
 <details>
