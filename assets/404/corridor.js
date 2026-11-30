@@ -6,7 +6,7 @@
 //
 // Awareness: every noise raises the listener's awareness (0..3). From 2 up it is
 // HUNTING: fast, wide-eared, and any step in silence near its head is a catch
-// that costs every checkpoint. Stand still in the quiet and it loses you.
+// that sends you back to your last checkpoint. Stand still in the quiet and it loses you.
 // Extras: worn rugs (silent footing), rusty bolts to throw as decoys, and a door
 // lock that answers to the first letter of the call sign.
 //
@@ -33,6 +33,7 @@ import {
 /* ------------------------------------------------------------------ */
 
 export const TUNING = {
+  wary: 1.3,           // awareness it keeps after catching you (capped by catches so far)
   walk: 60,            // px/s forward (tuned for ~35-40 s crossings by a careful player)
   back: 30,            // px/s when walking back toward the start
   step: 0.36,          // s between footfalls
@@ -319,22 +320,22 @@ export function createCorridor(opts = {}) {
     sfx('caught');
     sfx('crawl', 0); L.crawlSent = 0;
     if (!reduced()) shake = 0.35;
-    // a catch while hunting costs every checkpoint: the lamps die and you start over
+    // a catch while hunting: the lamps die for a moment before you wake at your checkpoint
     if (hunted) lampsOut = (reduced() ? TUNING.caughtTimeReduced : TUNING.caughtTime) + TUNING.lampsOut;
     onCaught(caughtCount, x);
     announce('caught', { count: caughtCount, hunted });
   }
 
   function respawn() {
-    const hunted = caught && caught.hunted;
     caught = null;
-    if (hunted) { checkpoint = START_X; reached = new Set([0]); }
+    // Every catch wakes you at the last checkpoint you reached.
     player.x = checkpoint; player.facing = 1; player.lastDir = 1; player.walking = false; player.state = 'idle'; player.stoppedFor = 99;
     let hx = checkpoint + TUNING.push;
     if (hx > DOOR.x0 - 30) hx = checkpoint - TUNING.push;
     L.facing = hx > checkpoint ? 1 : -1;
     setListenerHead(hx);
-    L.patrol = L.x; L.target = null; L.alert = 0; L.aware = 0; L.listenT = 1.5; L.searching = false;
+    // It remembers you: still wary after a catch, so the next careless creak sets it hunting.
+    L.patrol = L.x; L.target = null; L.alert = 0; L.aware = Math.min(caughtCount, TUNING.wary); L.listenT = 1.5; L.searching = false;
     L.retreatT = 0.9; L.state = 'retreat';
     dust.length = 0;
     thrown.length = 0;
