@@ -110,6 +110,8 @@ function checkHtmlUrls(html) {
 // Assets: crawl references from the served 404 page
 
 function findRefs(text, baseUrl) {
+  // Inline data: URIs (e.g. an SVG noise filter's url(#n)) are not fetches — drop them first.
+  text = text.replace(/url\(\s*(['"])data:[\s\S]*?\1\s*\)/g, '');
   const out = new Set();
   const origin = new URL(BASE).origin;
   const add = (raw) => {
