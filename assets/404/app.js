@@ -15,6 +15,42 @@ import { t, setLang, getLang, detectLang, LANGS, NOTE_PARTS, noteText, notePartL
 
 const UNIT_NORMAL = 0.12;
 const UNIT_SLOW = 0.18;
+const TAIL_NORMAL = 0.18;
+const TAIL_SLOW = 0.22;
+
+/**
+ * Every address keeps its own rhythm, but a sparse call sign (all dots, like /hes)
+ * would leave the visitor frozen most of the time. Measure how much of the loop is
+ * actually walkable (masked stretches minus a human reaction time) and, if needed,
+ * tighten the letter spacing first, then slow the key a little. Same letters, same
+ * order, same seed — just a fairer tempo.
+ */
+const REACTION = 0.25;      // s of every masked stretch lost to reacting
+const WALKABLE = 0.42;      // target share of the loop you can spend walking
+
+function walkableShare(tl) {
+  const n = 480, dt = tl.duration / n;
+  let run = 0, total = 0;
+  for (let i = 0; i <= n; i++) {
+    const on = i < n && tl.sample((i + 0.5) * dt).masked;
+    if (on) run += dt;
+    else if (run) { total += Math.max(0, run - REACTION); run = 0; }
+  }
+  return total / tl.duration;
+}
+
+function makeTimeline(letters, slow) {
+  const base = slow ? UNIT_SLOW : UNIT_NORMAL;
+  const tail = slow ? TAIL_SLOW : TAIL_NORMAL;
+  let tl = null;
+  for (const k of [1, 1.15, 1.3, 1.45]) {
+    for (let f = 2.0; f >= 1.2 - 1e-9; f -= 0.2) {
+      tl = createTimeline(letters, { unit: base * k, farnsworth: f, tail });
+      if (walkableShare(tl) >= WALKABLE) return tl;
+    }
+  }
+  return tl;
+}
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Resolves on the next frame, or after 60 ms when the tab is hidden (rAF paused).
@@ -70,7 +106,7 @@ const S = {
   pendingFind: false,
   reduced: prefersReducedMotion(),
   slow: false,
-  timeline: createTimeline(signal.letters, { unit: UNIT_NORMAL }),
+  timeline: null, // set below once `signal` is known
   sigT: 0,
   input: { left: false, right: false },
   exit: null,
@@ -87,6 +123,8 @@ const S = {
   notes: [],
   notesEnabled: false,
 };
+
+S.timeline = makeTimeline(signal.letters, false);
 
 /* ------------------------------------------------------------------ */
 /* DOM refs                                                            */
@@ -202,11 +240,19 @@ function buildExitMenu() {
     path.textContent = exit.path;
     b.append(name, path);
     b.addEventListener('click', () => enterCorridor(exit));
-    b.addEventListener('focus', () => S.map && S.map.setSelected(exit.id));
-    b.addEventListener('mouseenter', () => S.map && S.map.setSelected(exit.id));
+    b.addEventListener('focus', () => selectExit(exit.id));
+    b.addEventListener('mouseenter', () => selectExit(exit.id));
     li.append(b);
     el.exits.append(li);
   }
+  if (S.selectedExit) selectExit(S.selectedExit);
+}
+
+/** Highlight one exit in both the DOM menu (▶) and the junction artwork. */
+function selectExit(id) {
+  S.selectedExit = id;
+  for (const b of el.exits.querySelectorAll('.menu-item')) b.classList.toggle('is-active', b.dataset.exit === id);
+  if (S.map) S.map.setSelected(id);
 }
 
 function syncMapExits() {
@@ -241,7 +287,10 @@ function say(text, { danger = false, toast = true, key = text } = {}) {
 }
 
 const DANGER = new Set(['creak', 'near', 'caught']);
+let checkpoints = 0;
 function announce(key, params) {
+  // The first lamp is where you start; only later lamps are worth a message.
+  if (key === 'checkpoint' && checkpoints++ === 0) return;
   const p = { ...(params || {}) };
   if (key === 'door' && !p.label && S.exit) p.label = S.exit.label;
   say(t(key === 'loose' ? 'looseBoard' : key, p), { danger: DANGER.has(key), key });
@@ -313,7 +362,7 @@ async function findWay() {
   if (exits.length === 1) return enterCorridor(HOME_EXIT); // no convincing match → walk home now
   setScene('junction');
   syncMapExits();
-  S.map.setSelected(exits[1].id);
+  selectExit(exits[1].id);
   const first = el.exits.querySelector(`[data-exit="${exits[1].id}"]`);
   const zoom = S.map.zoomToJunction();
   if (first) first.focus({ preventScroll: true });
@@ -328,7 +377,7 @@ async function backToMap() {
   setScene('map');
   if (from === 'junction' || from === 'corridor') {
     if (from === 'corridor') { S.corridor = null; }
-    S.map.setSelected(null);
+    S.selectedExit = null; S.map.setSelected(null);
     await S.map.zoomToMap();
   }
   el.findWay.focus({ preventScroll: true });
@@ -366,7 +415,11 @@ function enterCorridor(exit) {
   buildMeter();
   setScene('corridor');
   el.stage.focus({ preventScroll: true });
-  say(t('hintWalk'), { toast: true, key: 'hint' });
+  checkpoints = 0;
+  say(t('hintWalk'), { toast: false, key: 'hint' });
+  // Never make anyone earn their exit: after 40 s the shortcut appears anyway.
+  clearTimeout(S.skipTimer);
+  S.skipTimer = setTimeout(() => { if (S.scene === 'corridor') el.skip.hidden = false; }, 40000);
 }
 
 function leaveTo(href) {
@@ -492,6 +545,11 @@ let last = 0;
 
 function frame(now) {
   requestAnimationFrame(frame);
+  step(now);
+}
+
+/** Advance the clock, the active scene and the HUD to time `now` (ms), then draw. */
+function step(now) {
   const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
   last = now;
   if (!S.ready) return;
@@ -690,7 +748,7 @@ $('back-map-2').addEventListener('click', backToMap);
 el.slow.addEventListener('change', () => {
   S.slow = el.slow.checked;
   const old = S.timeline;
-  S.timeline = createTimeline(signal.letters, { unit: S.slow ? UNIT_SLOW : UNIT_NORMAL, tail: S.slow ? 0.22 : 0.16 });
+  S.timeline = makeTimeline(signal.letters, S.slow);
   S.sigT = (S.sigT % old.duration) * (S.timeline.duration / old.duration);
   if (S.audio) S.audio.transmit(false, 'radio');
   if (S.corridor && S.corridor.setTimeline) S.corridor.setTimeline(S.timeline);
@@ -924,6 +982,9 @@ idle(() => {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   }
 });
+
+// ?debug exposes state for automated play-testing (tools/, never linked).
+if (new URLSearchParams(location.search).has('debug')) { window.__404 = S; window.__404step = step; }
 
 // One note for the curious (not an error).
 console.log(

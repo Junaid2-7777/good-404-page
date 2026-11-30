@@ -43,6 +43,7 @@
   --fs-1: 24px;   /* body pixel text (2× the 12px em) */
   --fs-2: 36px;   /* titles (3×) */
   --fs-hero: 144px;
+  --fs-toast: 24px;
   --gutter: 32px;
   --stage-aspect: 640 / 300;
   --stage-ratio: 2.1333;
@@ -221,9 +222,9 @@ html.is-ready .stage { opacity: 1; }
 }
 
 .stage-toast {
-  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
-  margin: 0; padding: 4px 10px; max-width: calc(100% - 20px);
-  font-size: var(--fs-1); line-height: 1.3; text-align: center;
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+  margin: 0; padding: 4px 10px; max-width: calc(100% - 20px); width: max-content;
+  font-size: var(--fs-toast); line-height: 1.25; text-align: center;
   color: var(--bone); background: rgba(12, 9, 8, .86); border: 2px solid var(--umber3);
   opacity: 0; transition: opacity .25s steps(3); pointer-events: none;
 }
@@ -374,7 +375,7 @@ html[data-scene='corridor'] .brand { border-bottom-color: transparent; }
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 720px) {
-  :root { --fs-1: 24px; --fs-2: 24px; --fs-hero: 96px; --gutter: 16px; --stage-reserve: 250px; }
+  :root { --fs-1: 24px; --fs-2: 24px; --fs-hero: 96px; --fs-toast: 12px; --gutter: 16px; --stage-reserve: 250px; }
   .topbar { flex-wrap: wrap; gap: 10px; min-height: 56px; }
   .brand { border-bottom: 0; padding-bottom: 0; gap: 8px; }
   .brand-mark { width: 24px; height: 24px; }

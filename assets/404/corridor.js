@@ -25,7 +25,7 @@ import {
 /* ------------------------------------------------------------------ */
 
 export const TUNING = {
-  walk: 52,            // px/s forward (tuned up from 44: 30-60 s crossings)
+  walk: 60,            // px/s forward (tuned for ~35-40 s crossings by a careful player)
   back: 30,            // px/s when walking back toward the start
   step: 0.36,          // s between footfalls
   firstStep: 0.12,     // s from pressing a key to the first footfall
@@ -33,8 +33,10 @@ export const TUNING = {
   lunge: 70,           // listener speed when the creak is close
   lungeRange: 90,      // px: within this distance it lunges
   agitation: 0.6,      // speed bonus per extra creak heard in quick succession
-  agitationDecay: 0.35,// per second
+  agitationDecay: 0.2, // per second
   huntMax: 82,         // px/s cap for an agitated crawl
+  huntAgit: 1.5,       // agitation at which it tracks the visitor instead of the last creak
+  huntMemory: 1.4,     // s it keeps tracking after the latest creak
   wander: 12,          // px/s drifting back to its patrol spot
   catchR: 30,          // px: creak this close to its head = caught
   catchRLoud: 38,      // loose-board creaks carry further
@@ -191,6 +193,7 @@ export function createCorridor(opts = {}) {
     L.listenT = 0;
     L.retreatT = 0;
     L.agit = Math.min(4, L.agit + (loud ? 2 : 1));
+    L.lastCreak = time;
   }
 
   function getCaught(x) {
@@ -333,6 +336,9 @@ export function createCorridor(opts = {}) {
       L.phase = (L.phase + dt * 0.8) % 1;
       speed = 10;
     } else if (L.target !== null) {
+      // Creak after creak: it stops following old sounds and hunts the walker itself.
+      const hunting = L.agit >= TUNING.huntAgit && time - (L.lastCreak ?? -99) < TUNING.huntMemory && !exiting;
+      if (hunting) L.target = player.x;
       const d = L.target - lHead();
       if (Math.abs(d) < 2) {
         L.target = null; L.listenT = TUNING.listenTime; L.state = 'listen';
@@ -341,6 +347,7 @@ export function createCorridor(opts = {}) {
         const close = Math.abs(d) < TUNING.lungeRange;
         const boost = TUNING.agitation * Math.max(0, L.agit - 1); // a lone creak: spec speeds
         speed = close ? TUNING.lunge * (1 + boost * 0.4) : Math.min(TUNING.huntMax, TUNING.crawl * (1 + boost));
+        if (hunting) speed = Math.max(speed, TUNING.huntMax);
         L.x += Math.sign(d) * Math.min(Math.abs(d), speed * dt);
         L.state = close ? 'lunge' : 'crawl';
         L.phase = (L.phase + dt * speed / 34) % 1;
