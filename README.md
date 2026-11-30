@@ -1,11 +1,13 @@
 # 404 — your typo is haunted
 
-[![404: your typo is haunted](docs/media/thumbnail.png)](https://good-404-page.vercel.app/wrok)
+[![Watch the trailer: 404, your typo is haunted](docs/media/thumbnail.png)](https://youtu.be/98I1AauTahA)
 
 > Most 404 pages say *"oops"*.
 > This one turns your typo into a Morse code radio signal… and something under the floor is listening.
 
-**▶ Play it:** <https://good-404-page.vercel.app/wrok>
+**▶ Watch the trailer:** <https://youtu.be/98I1AauTahA> (48 seconds, sound on)
+
+**▶ Play it:** <https://good-404-page.vercel.app/wrok>, or hit the **Randomly break link** button on [the home page](https://good-404-page.vercel.app/).
 Or break any link you like: [`/radio`](https://good-404-page.vercel.app/radio) · [`/basement`](https://good-404-page.vercel.app/basement) · [`/wo`](https://good-404-page.vercel.app/wo) · [`/deep/lost/page`](https://good-404-page.vercel.app/deep/lost/page) · [`/certifications`](https://good-404-page.vercel.app/certifications)
 
 Made for the [haX.baby 404 Hackathon](https://hax.baby/hack404/problem) · Haunted world · no frameworks · ~90 KB · zero trackers

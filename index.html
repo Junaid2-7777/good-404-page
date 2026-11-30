@@ -3,12 +3,127 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Go Ahead, Break The Link. | Good 404 Page</title>
+    <meta name="description" content="A 404 page that turns your typo into a haunted radio signal. Break a link and find out.">
+    <style>
+        /* Still a plain HTML page — just a little easier on the eyes. */
+        body { max-width: 46em; margin: 0 auto; padding: 1em 1.25em 3em; font-size: 18px; line-height: 1.6; }
+        h2 { margin-top: 2em; }
+        .break { font-size: 1.5em; font-weight: bold; padding: 0.6em 1.4em; cursor: pointer; }
+        .video { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+        .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+        table { border-collapse: collapse; width: 100%; margin: 0.5em 0 1em; }
+        th, td { border: 1px solid #999; padding: 0.35em 0.6em; text-align: left; vertical-align: top; }
+        th { background: #eee; }
+        td { overflow-wrap: break-word; }
+        .long td { overflow-wrap: anywhere; } /* old links are very long paths */
+        .small { font-size: 0.9em; color: #444; }
+    </style>
 </head>
-<body bgcolor = "white">
+<body bgcolor="white">
     <h1>Go Ahead, Break The Link.</h1>
     <hr>
-    <p>This is index.html and the highlight of "Good-404-page" is well... the 404 page (duh?) so yeah go to the navigation bar at the top and type something random.</p>
-    <p>Type something like https://good404page.vercel.app/asdhahskd (idk but you get the idea right lmao)</p>
+    <p>This is index.html, and the highlight of "Good-404-page" is well... the 404 page (duh?). So go break a link. Any link.</p>
+
+    <p><button class="break" id="break" type="button">Randomly break link</button></p>
+    <p class="small">This sends you to <code>good-404-page.vercel.app/</code> + a random string of letters and numbers. Or type something random into the address bar yourself, like <a href="/asdhahskd">good-404-page.vercel.app/asdhahskd</a> (idk but you get the idea right lmao).</p>
+
+    <h2>Watch the trailer</h2>
+    <div class="video">
+        <iframe src="https://www.youtube-nocookie.com/embed/98I1AauTahA" title="404 — your typo is haunted (trailer)" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    </div>
+    <p class="small">Can't see it? <a href="https://youtu.be/98I1AauTahA">Watch it on YouTube</a>.</p>
+
+    <h2>What happens when you break a link</h2>
+    <ol>
+        <li>You get a <b>real</b> 404 page (with a real HTTP 404 status, not a fake one).</li>
+        <li>A haunted radio station broadcasts your typo in Morse code. <code>/wrok</code> becomes <code>W R O K</code>.</li>
+        <li>It guesses where you meant to go, and gives you two doors: Home, or its guess.</li>
+        <li>To get through the door, sneak across a creaky floor. <b>Walk while the radio crackles. Stop when it goes quiet.</b> Something under the floor is listening.</li>
+        <li>Don't feel like it? Hit <b>"Take the easy way out"</b> and you're home in a second.</li>
+    </ol>
+    <p class="small">Controls: hold <kbd>&rarr;</kbd> to walk, <kbd>E</kbd> throws a bolt, <kbd>Space</kbd> is the Morse key, <kbd>M</kbd> mutes, <kbd>Esc</kbd> goes back. On a phone, use the buttons under the scene.</p>
+
+    <h2>Typos it understands</h2>
+    <p>The 404 page knows every page on <a href="https://junaidahamed.runs-on.dev/">junaidahamed.runs-on.dev</a>. Misspell any of them here and it will figure out what you meant. Click a typo to try it.</p>
+
+    <h3>Pages</h3>
+    <table>
+        <thead><tr><th>Page</th><th>Try this typo</th><th>The real page</th></tr></thead>
+        <tbody>
+    <tr><td>Home</td><td><a href="/hoem">/hoem</a></td><td><a href="https://junaidahamed.runs-on.dev/">/</a></td></tr>
+    <tr><td>Projects</td><td><a href="/porjects">/porjects</a></td><td><a href="https://junaidahamed.runs-on.dev/projects">/projects</a></td></tr>
+    <tr><td>About me</td><td><a href="/aobut-me">/aobut-me</a></td><td><a href="https://junaidahamed.runs-on.dev/about-me">/about-me</a></td></tr>
+    <tr><td>Experience</td><td><a href="/epxerience">/epxerience</a></td><td><a href="https://junaidahamed.runs-on.dev/experience">/experience</a></td></tr>
+    <tr><td>Education</td><td><a href="/eudcation">/eudcation</a></td><td><a href="https://junaidahamed.runs-on.dev/education">/education</a></td></tr>
+    <tr><td>Skills</td><td><a href="/siklls">/siklls</a></td><td><a href="https://junaidahamed.runs-on.dev/skills">/skills</a></td></tr>
+    <tr><td>Achievements</td><td><a href="/ahcievements">/ahcievements</a></td><td><a href="https://junaidahamed.runs-on.dev/achievements">/achievements</a></td></tr>
+    <tr><td>Contact</td><td><a href="/cnotact">/cnotact</a></td><td><a href="https://junaidahamed.runs-on.dev/contact">/contact</a></td></tr>
+    <tr><td>Résumé</td><td><a href="/rseume">/rseume</a></td><td><a href="https://junaidahamed.runs-on.dev/resume">/resume</a></td></tr>
+    <tr><td>Garage</td><td><a href="/graage">/graage</a></td><td><a href="https://junaidahamed.runs-on.dev/garage">/garage</a></td></tr>
+    <tr><td>Dashboard</td><td><a href="/dsahboard">/dsahboard</a></td><td><a href="https://junaidahamed.runs-on.dev/dashboard">/dashboard</a></td></tr>
+    <tr><td>GitHub</td><td><a href="/gtihub">/gtihub</a></td><td><a href="https://junaidahamed.runs-on.dev/github">/github</a></td></tr>
+    <tr><td>TypeShift</td><td><a href="/tpyeshift">/tpyeshift</a></td><td><a href="https://junaidahamed.runs-on.dev/typeshift">/typeshift</a></td></tr>
+    <tr><td>Secret</td><td><a href="/sceret">/sceret</a></td><td><a href="https://junaidahamed.runs-on.dev/secret">/secret</a></td></tr>
+        </tbody>
+    </table>
+
+    <h3>Sections and projects on the homepage</h3>
+    <table>
+        <thead><tr><th>Section</th><th>Try this typo</th><th>Where it goes</th></tr></thead>
+        <tbody>
+    <tr><td>Work (featured projects)</td><td><a href="/wrok">/wrok</a></td><td><a href="https://junaidahamed.runs-on.dev/#projects">/#projects</a></td></tr>
+    <tr><td>Opening</td><td><a href="/oepning">/oepning</a></td><td><a href="https://junaidahamed.runs-on.dev/#hero">/#hero</a></td></tr>
+    <tr><td>Destinations</td><td><a href="/dsetinations">/dsetinations</a></td><td><a href="https://junaidahamed.runs-on.dev/#destinations">/#destinations</a></td></tr>
+    <tr><td>Retrospective</td><td><a href="/rterospective">/rterospective</a></td><td><a href="https://junaidahamed.runs-on.dev/#experience">/#experience</a></td></tr>
+    <tr><td>Victories</td><td><a href="/vcitories">/vcitories</a></td><td><a href="https://junaidahamed.runs-on.dev/#competitions">/#competitions</a></td></tr>
+    <tr><td>Get in touch</td><td><a href="/gte-in-touch">/gte-in-touch</a></td><td><a href="https://junaidahamed.runs-on.dev/#contact">/#contact</a></td></tr>
+    <tr><td>Merged PRs</td><td><a href="/mreged-prs">/mreged-prs</a></td><td><a href="https://junaidahamed.runs-on.dev/#merged-prs">/#merged-prs</a></td></tr>
+    <tr><td>DrainTracer</td><td><a href="/darintracer">/darintracer</a></td><td><a href="https://junaidahamed.runs-on.dev/#work-draintracer">/#work-draintracer</a></td></tr>
+    <tr><td>Modif.in</td><td><a href="/mdoif-in">/mdoif-in</a></td><td><a href="https://junaidahamed.runs-on.dev/#work-modif">/#work-modif</a></td></tr>
+    <tr><td>Outrun Your Soul</td><td><a href="/oturun-your-soul">/oturun-your-soul</a></td><td><a href="https://junaidahamed.runs-on.dev/#work-outrun-your-soul">/#work-outrun-your-soul</a></td></tr>
+    <tr><td>Chowk</td><td><a href="/cohwk">/cohwk</a></td><td><a href="https://junaidahamed.runs-on.dev/#work-chowk">/#work-chowk</a></td></tr>
+    <tr><td>Axiom</td><td><a href="/aixom">/aixom</a></td><td><a href="https://junaidahamed.runs-on.dev/#work-axiom">/#work-axiom</a></td></tr>
+    <tr><td>CargoMind</td><td><a href="/cragomind">/cragomind</a></td><td><a href="https://junaidahamed.runs-on.dev/#work-cargomind">/#work-cargomind</a></td></tr>
+        </tbody>
+    </table>
+
+    <h3>Old links it still recognizes</h3>
+    <p class="small">These used to be real addresses on the portfolio. The 404 page knows where each one lives now.</p>
+    <table class="long">
+        <thead><tr><th>Old link</th><th>Lives at now</th></tr></thead>
+        <tbody>
+    <tr><td><a href="/dashboard-index.html">/dashboard-index.html</a></td><td>/dashboard</td></tr>
+    <tr><td><a href="/github-notice.html">/github-notice.html</a></td><td>/github</td></tr>
+    <tr><td><a href="/about-me/about-me-homepage.html">/about-me/about-me-homepage.html</a></td><td>/about-me</td></tr>
+    <tr><td><a href="/projects/projects-homepage.html">/projects/projects-homepage.html</a></td><td>/projects</td></tr>
+    <tr><td><a href="/experience/experience-homepage.html">/experience/experience-homepage.html</a></td><td>/experience</td></tr>
+    <tr><td><a href="/education/education-homepage.html">/education/education-homepage.html</a></td><td>/education</td></tr>
+    <tr><td><a href="/skills/skills-homepage.html">/skills/skills-homepage.html</a></td><td>/skills</td></tr>
+    <tr><td><a href="/achievements/achievements-homepage.html">/achievements/achievements-homepage.html</a></td><td>/achievements</td></tr>
+    <tr><td><a href="/contact/contact-homepage.html">/contact/contact-homepage.html</a></td><td>/contact</td></tr>
+    <tr><td><a href="/secret/secret-homepage.html">/secret/secret-homepage.html</a></td><td>/secret</td></tr>
+    <tr><td><a href="/certifications">/certifications</a></td><td>/achievements</td></tr>
+    <tr><td><a href="/certifications/other-certifs">/certifications/other-certifs</a></td><td>/achievements</td></tr>
+    <tr><td><a href="/certifications/certifications-homepage.html">/certifications/certifications-homepage.html</a></td><td>/achievements</td></tr>
+    <tr><td><a href="/certifications/other-certifs/other-certifications.html">/certifications/other-certifs/other-certifications.html</a></td><td>/achievements</td></tr>
+        </tbody>
+    </table>
+
+    <hr>
+    <p class="small">Made for the <a href="https://hax.baby/hack404/problem">haX.baby 404 Hackathon</a>. Source code on <a href="https://github.com/Junaid2-7777/good-404-page">GitHub</a>.</p>
+
+    <script>
+        // "Randomly break link": go to this site + a random string of letters and numbers.
+        document.getElementById('break').addEventListener('click', function () {
+            var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            var length = 6 + Math.floor(Math.random() * 5);
+            var bytes = new Uint8Array(length);
+            (window.crypto || window.msCrypto).getRandomValues(bytes);
+            var path = '';
+            for (var i = 0; i < length; i++) path += chars[bytes[i] % chars.length];
+            location.href = '/' + path;
+        });
+    </script>
 </body>
 </html>

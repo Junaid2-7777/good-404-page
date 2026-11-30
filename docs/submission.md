@@ -7,6 +7,7 @@ Copy-ready answers for the haX.baby submission workspace.
 - **Live site:** https://good-404-page.vercel.app/
 - **Verified HTTP 404 (same host):** https://good-404-page.vercel.app/wrok (shallow) and https://good-404-page.vercel.app/deep/lost/page (nested)
 - **Repository:** https://github.com/Junaid2-7777/good-404-page
+- **Trailer / walkthrough video:** https://youtu.be/98I1AauTahA
 
 ## Project story
 
